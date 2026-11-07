@@ -23,3 +23,4 @@
 | Learning loop | An offline process that proposes relevance-rule updates from confirmed and dismissed findings. A person approves each |
 | Replay benchmark | A test that replays 20 to 30 past high-profile CVEs to check the filter surfaces them |
 | Self-hosted, managed | The two deployment shapes. See [Deployment](deployment.md) |
+| harness2-style | Shorthand for the loop design borrowed from the [harness2](https://github.com/cloudbloqavi/harness2) research code: propose edits, probe them on the same task, compose a better result. Here it only ever produces proposals for a person to approve |

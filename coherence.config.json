@@ -1,64 +1,60 @@
 {
-  "_doc": "doc-coherence registry. Declares the single canonical owner of each fact/term so docs can POINT to it instead of restating it (CLAUDE.md §8 'pointers, not copies'). Run `node scripts/check-doc-coherence.js` to enforce. Schema: docs/doc-coherence.md.",
+  "_doc": "doc-coherence registry. Declares the single canonical owner of each fact so other docs link to it instead of restating it. Enforced by `node scripts/check-doc-coherence.js --strict`.",
   "include": ["**/*.md"],
   "ignore": [
     "node_modules/**",
     ".git/**",
     "dist/**",
     "build/**",
-    ".next/**",
-    "**/CHANGELOG.md"
+    "**/CHANGELOG.md",
+    "CODE_OF_CONDUCT.md"
   ],
   "generated": [
     ".claude/skills/**",
-    ".cursor/skills/**",
-    ".github/skills/**"
+    ".specify/**"
   ],
   "authorityOrder": [
     ".specify/memory/constitution.md",
+    "intent/INTENT.md",
     "README.md",
-    "CLAUDE.md",
-    ".ai/config/VERIFICATION_AND_EVAL_GUIDE.md",
-    ".ai/config/AGENT_PROFILE_ROLES.md",
-    "docs/governance.md"
+    "AGENTS.md",
+    "docs/architecture.md"
   ],
   "tiebreak": "codeowners",
   "facts": [
     {
-      "id": "five-principles",
-      "title": "The Five Principles of AI-Native Engineering (philosophy / why)",
-      "owner": "README.md#the-five-principles-of-ai-native-engineering",
+      "id": "kill-criteria",
+      "title": "Go and stop criteria for the project",
+      "owner": "intent/INTENT.md#success-and-kill-criteria",
       "rule": "owner-only",
       "markers": [
-        "Clarify intent before generating",
-        "A smaller, correct implementation is always preferred",
-        "Architectural consistency protects the codebase",
-        "Every coding session must record reflections"
+        "Stop or fold the filter into an existing open-source scanner"
       ],
       "allow": [],
-      "note": "The principle NAMES (Intent First, Verify Don't Generate, ...) legitimately appear in CLAUDE.md §5 as the operational 'Five Directives'. These markers are README-exact DEFINITION sentences that must live in one place only. If a definition sentence appears outside README, two docs are defining the philosophy independently — that is the drift to catch."
+      "note": "The criteria are decided in INTENT.md. Other documents link to them."
     },
     {
-      "id": "verification-gate-phantom-completion",
-      "title": "Phantom-completion check definition (Gate 2)",
-      "owner": ".ai/config/VERIFICATION_AND_EVAL_GUIDE.md#gate-2-spec-compliance-check",
+      "id": "not-a-mirror",
+      "title": "The feed is not a copy of any advisory database",
+      "owner": "intent/INTENT.md#what-it-is-not",
       "rule": "owner-only",
       "markers": [
-        "A task marked `[x]` with no corresponding commit diff is a phantom completion"
+        "Not a mirror of any advisory database."
       ],
       "allow": [],
-      "note": "Gate semantics are owned by VERIFICATION_AND_EVAL_GUIDE.md. governance.md and CLAUDE.md §4 summarise the gates but must not redefine this specific check."
+      "note": "Why overlays are used instead of copies is explained in docs/knowledge-tiers.md."
     },
     {
-      "id": "canonical-glossary",
-      "title": "Glossary of canonical terms",
-      "owner": "README.md#glossary-canonical-terms",
+      "id": "one-sentence",
+      "title": "One-sentence definition of the product",
+      "owner": "intent/INTENT.md#one-sentence",
       "rule": "owner-only",
       "markers": [
-        "these are the canonical names. Use them exactly"
+        "keeps a codebase and its",
+        "running workloads safe from newly disclosed vulnerabilities"
       ],
       "allow": [],
-      "note": "The glossary is the human-readable twin of this registry. It must exist in exactly one place; other docs link to it."
+      "note": "Other documents may summarise the product in their own words but must not copy this sentence."
     }
   ]
 }

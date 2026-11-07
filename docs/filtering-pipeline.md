@@ -21,7 +21,7 @@ For v0.1 the fingerprint comes from lockfiles. Runtime data arrives with the col
 
 ## 2. Stage 1: match
 
-Does an advisory name a package and version range present in the fingerprint? Advisories come from OSV and are joined to feed overlays by advisory ID. This stage is deterministic and equals what a scanner reports today. Dev-only scope is recorded so later stages can use it.
+Does an advisory name a package and version range present in the fingerprint? Advisories come from OSV and are joined to feed overlays by advisory ID. This stage is deterministic and equals what a scanner reports today.
 
 ## 3. Stage 2: usage
 

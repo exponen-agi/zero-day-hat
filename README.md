@@ -26,9 +26,9 @@ Zero-Day Hat sits beside your scanner. It does not replace one. Short version (d
 
 | | Report every match | Relevance filter (usage, exposure) | Agent-native (MCP) | Fix PR after approval | Source stays local |
 | :-- | :--: | :--: | :--: | :--: | :--: |
-| Dependabot, Trivy, Grype, OSV-Scanner | Yes | No | No | Varies | Varies |
+| Dependabot, Trivy, Grype, OSV-Scanner | Yes | Limited | Varies | Varies | Varies |
 | Commercial SCA with reachability | Yes | Yes | Some | Some | Varies |
-| Free vulnerability-lookup MCP servers | Lookup only | No | Yes | No | Yes |
+| Free vulnerability-lookup MCP servers | Lookup only | No | Yes | No | Varies |
 | **Zero-Day Hat (planned)** | Yes, then filtered | Yes | Yes | Yes | Yes |
 
 The table is a summary of design intent, not a measured result. Incumbents are moving into this area, and the filter is unproven. See [Status and roadmap](#status-and-roadmap).
