@@ -1,0 +1,19 @@
+{
+  "name": "zero-day-hat",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Zero-Day Hat: relevance-filtered vulnerability response for MCP-capable agents (pre-alpha, design stage).",
+  "license": "MIT",
+  "type": "commonjs",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "check:docs": "node scripts/check-doc-coherence.js --strict",
+    "check:skills": "node -e \"const fs=require('fs');if(!fs.existsSync('skills')){console.log('check-skills: no skills/ directory yet, skipping');process.exit(0)}process.exitCode=require('child_process').spawnSync(process.execPath,['scripts/check-skills.js','skills','--strict'],{stdio:'inherit'}).status\"",
+    "check:evals": "node scripts/check-evals.js evals --strict",
+    "check:semconv": "node scripts/check-semconv.js templates/tracing --strict",
+    "check": "npm run check:docs && npm run check:skills && npm run check:evals && npm run check:semconv",
+    "lint:md": "npx --yes markdownlint-cli2@0.18.1"
+  }
+}

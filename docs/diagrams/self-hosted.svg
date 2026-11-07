@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 400" width="1000" height="400" role="img">
+<title>Zero-Day Hat self-hosted deployment</title>
+<desc>Self-hosted deployment. Inside the client environment, an agent with the skill and a scheduler call a local Zero-Day Hat MCP server. A read-only collector reports what the running workloads contain. The server verifies a cached feed bundle that it pulls from our release host over outbound HTTPS. Fix proposals go to a person for approval, and only then does the client's own Git and CI open a pull request.</desc>
+<style>
+svg{--bg:#ffffff;--fg:#1b2326;--surface:#ffffff;--line:#9aa7ac;--muted:#5d6c72;--accent:#0b6e6e;--accent-soft:#dcefed;--human:#9a4a0a;--human-soft:#fbe9d6}
+@media (prefers-color-scheme: dark){svg{--bg:#12181a;--fg:#e4eaec;--surface:#1b2427;--line:#51636a;--muted:#93a5ab;--accent:#4fc3bd;--accent-soft:#17383a;--human:#e9a35f;--human-soft:#3a2a17}}
+.bg{fill:var(--bg)}
+text{fill:var(--fg);font-family:system-ui,-apple-system,"Segoe UI",Helvetica,Arial,sans-serif;font-size:12px}
+.s{font-size:11px;fill:var(--muted)}.b{font-weight:600}
+.z{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:10.5px;letter-spacing:.08em;fill:var(--muted)}
+.lbl{font-size:11px;fill:var(--muted);font-style:italic}
+.zone{fill:none;stroke:var(--line);stroke-width:1.2;stroke-dasharray:6 4}
+.eng{fill:none;stroke:var(--fg);stroke-width:1.4}
+.box{fill:var(--surface);stroke:var(--line);stroke-width:1.2}
+.stage{fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.3}
+.core{fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.3}
+.ours{fill:var(--surface);stroke:var(--accent);stroke-width:1.4;stroke-dasharray:5 3}
+.human{fill:var(--human-soft);stroke:var(--human);stroke-width:1.4}
+.ln{fill:none;stroke:var(--fg);stroke-width:1.3;marker-end:url(#ah)}
+.ln-human{fill:none;stroke:var(--human);stroke-width:1.6;marker-end:url(#ah-h)}
+.ln-drop{fill:none;stroke:var(--muted);stroke-width:1.2;stroke-dasharray:4 3;marker-end:url(#ah-m)}
+.mk{fill:var(--fg)}.mk-h{fill:var(--human)}.mk-m{fill:var(--muted)}
+</style>
+<rect class="bg" width="1000" height="400"/>
+          <defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="mk" d="M0 0L10 5L0 10z"/></marker></defs>
+          <rect class="zone" x="10" y="50" width="770" height="330" rx="6"/>
+          <text class="z" x="26" y="68">CLIENT ENVIRONMENT · ON-PREM OR THEIR CLOUD</text>
+
+          <rect class="box" x="30" y="90" width="170" height="56" rx="4"/>
+          <text x="115" y="114" text-anchor="middle" class="b">Agent + skill</text>
+          <text x="115" y="131" text-anchor="middle" class="s">Claude Code, Cursor, CI</text>
+          <rect class="box" x="30" y="170" width="170" height="44" rx="4"/>
+          <text x="115" y="188" text-anchor="middle" class="b">Scheduler</text>
+          <text x="115" y="204" text-anchor="middle" class="s">cron or CI job</text>
+
+          <rect class="core" x="270" y="90" width="200" height="124" rx="4"/>
+          <text x="370" y="120" text-anchor="middle" class="b">Zero-Day Hat MCP server</text>
+          <text x="370" y="140" text-anchor="middle" class="s">scan · triage · propose fix</text>
+          <text x="370" y="157" text-anchor="middle" class="s">pinned version, runs locally</text>
+          <text x="370" y="174" text-anchor="middle" class="s">source code stays inside</text>
+          <path class="ln" d="M200 118H270"/>
+          <path class="ln" d="M200 192H270"/>
+
+          <rect class="box" x="30" y="290" width="170" height="56" rx="4"/>
+          <text x="115" y="314" text-anchor="middle" class="b">Running workloads</text>
+          <text x="115" y="331" text-anchor="middle" class="s">containers · K8s · hosts</text>
+          <rect class="core" x="270" y="290" width="200" height="56" rx="4"/>
+          <text x="370" y="314" text-anchor="middle" class="b">Read-only collector</text>
+          <text x="370" y="331" text-anchor="middle" class="s">SBOM + loaded libraries</text>
+          <path class="ln" d="M200 318H270"/>
+          <path class="ln" d="M370 290V214"/>
+          <text class="lbl" x="378" y="256">inventory</text>
+
+          <rect class="box" x="540" y="90" width="200" height="56" rx="4"/>
+          <text x="640" y="114" text-anchor="middle" class="b">Feed cache or mirror</text>
+          <text x="640" y="131" text-anchor="middle" class="s">last verified release</text>
+          <path class="ln" d="M470 118H540"/>
+          <text class="lbl" x="476" y="110">verify sig.</text>
+
+          <rect class="human" x="540" y="176" width="200" height="44" rx="4"/>
+          <text x="640" y="194" text-anchor="middle" class="b">You approve the diff</text>
+          <text x="640" y="210" text-anchor="middle" class="s">dry run shown first</text>
+          <path class="ln" d="M470 198H540"/>
+          <text class="lbl" x="476" y="190">fix proposal</text>
+
+          <rect class="box" x="540" y="260" width="200" height="56" rx="4"/>
+          <text x="640" y="284" text-anchor="middle" class="b">Your Git + CI</text>
+          <text x="640" y="301" text-anchor="middle" class="s">new branch, PR, tests run</text>
+          <path class="ln" d="M640 220V260"/>
+          <text class="lbl" x="648" y="244">opens PR</text>
+
+          <rect class="ours" x="830" y="90" width="150" height="56" rx="4"/>
+          <text x="905" y="114" text-anchor="middle" class="b">Our signed feed</text>
+          <text x="905" y="131" text-anchor="middle" class="s">release host</text>
+          <path class="ln" d="M830 118H740"/>
+          <text class="lbl" x="748" y="110">pull, HTTPS</text>
+          <text class="s" x="905" y="176" text-anchor="middle">Air-gapped sites copy</text>
+          <text class="s" x="905" y="191" text-anchor="middle">the release in instead</text>
+        </svg>
