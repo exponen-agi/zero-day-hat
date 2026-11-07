@@ -1,0 +1,15 @@
+{
+  "$comment": "EXAMPLE ONLY. Fake data for documentation and tests.",
+  "schema_version": 1,
+  "feed_version": "example-2026-11-07.1",
+  "generated_at": "2026-11-07T06:00:00Z",
+  "min_engine_version": "0.1.0",
+  "tiers": { "hot": 1, "warm": 0, "cold": 0 },
+  "files": [
+    { "path": "overlays/example-0001.yml", "sha256": "0000000000000000000000000000000000000000000000000000000000000000", "bytes": 512, "tier": "hot" }
+  ],
+  "sources": [
+    { "name": "EXAMPLE source", "url": "https://example.com/advisories", "retrieved_at": "2026-11-07T05:30:00Z" }
+  ],
+  "bundle_sha256": "1111111111111111111111111111111111111111111111111111111111111111"
+}

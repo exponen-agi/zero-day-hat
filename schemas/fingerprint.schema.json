@@ -1,0 +1,160 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/exponen-agi/zero-day-hat/schemas/fingerprint.schema.json",
+  "title": "Fingerprint",
+  "description": "Local description of a repository and its workloads, produced by the engine. It holds package names, versions and runtime facts only. It never contains source code. It stays on the machine unless the user chooses the managed edition.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "generated_at",
+    "repo",
+    "ecosystems",
+    "dependencies"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "generated_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "repo": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "ref": {
+          "type": "string",
+          "description": "Branch, tag or commit the fingerprint was built from."
+        }
+      }
+    },
+    "ecosystems": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "uniqueItems": true,
+      "description": "OSV ecosystem strings present in the repo."
+    },
+    "dependencies": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "ecosystem",
+          "name",
+          "version",
+          "direct",
+          "scope",
+          "source_file"
+        ],
+        "properties": {
+          "ecosystem": {
+            "type": "string",
+            "minLength": 1
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "version": {
+            "type": "string",
+            "minLength": 1
+          },
+          "direct": {
+            "type": "boolean",
+            "description": "True if declared by the project, false if transitive."
+          },
+          "scope": {
+            "enum": [
+              "prod",
+              "dev"
+            ]
+          },
+          "source_file": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Lockfile path relative to the repo root."
+          }
+        }
+      }
+    },
+    "runtime": {
+      "type": "array",
+      "description": "Deployed facts. Empty until the runtime collector (planned v0.2) exists.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "kind",
+          "name"
+        ],
+        "properties": {
+          "kind": {
+            "enum": [
+              "container",
+              "process",
+              "package",
+              "host"
+            ]
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "version": {
+            "type": "string"
+          },
+          "location": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "exposure": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "internet_facing": {
+          "type": [
+            "boolean",
+            "null"
+          ],
+          "description": "Null when unknown."
+        },
+        "handles": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Kinds of data handled, for example credentials or payments."
+        },
+        "notes": {
+          "type": "string"
+        }
+      }
+    },
+    "user_context": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Free-form facts the user supplied about the system."
+    },
+    "$comment": {
+      "type": "string",
+      "description": "Free-text note. Used to label example files."
+    }
+  }
+}

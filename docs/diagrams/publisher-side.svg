@@ -57,7 +57,7 @@ text{fill:var(--fg);font-family:system-ui,-apple-system,"Segoe UI",Helvetica,Ari
 
           <rect class="core" x="710" y="100" width="130" height="64" rx="4"/>
           <text x="775" y="126" text-anchor="middle" class="b">Signed release</text>
-          <text x="775" y="143" text-anchor="middle" class="s">cosign signature</text>
+          <text x="775" y="143" text-anchor="middle" class="s">signature</text>
           <text x="775" y="157" text-anchor="middle" class="s">version + checksum</text>
           <path class="ln" d="M650 132H710"/>
           <text class="lbl" x="660" y="124">on merge</text>

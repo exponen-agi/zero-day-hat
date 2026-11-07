@@ -116,7 +116,7 @@ text{fill:var(--fg);font-family:system-ui,-apple-system,"Segoe UI",Helvetica,Ari
 
         <!-- feedback up-to-down -->
         <path class="ln" d="M895 500V608"/>
-        <text class="lbl" x="903" y="558">confirm / dismiss</text>
+        <text class="lbl" x="887" y="558" text-anchor="end">confirm / dismiss</text>
 
         <!-- LEARNING ZONE -->
         <rect class="zone" x="10" y="570" width="980" height="120" rx="6"/>

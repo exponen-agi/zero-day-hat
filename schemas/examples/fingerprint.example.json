@@ -1,0 +1,14 @@
+{
+  "$comment": "EXAMPLE ONLY. Fake data for documentation and tests.",
+  "schema_version": 1,
+  "generated_at": "2026-11-07T10:00:00Z",
+  "repo": { "name": "example-shop", "ref": "main" },
+  "ecosystems": ["npm", "PyPI"],
+  "dependencies": [
+    { "ecosystem": "npm", "name": "example-web-lib", "version": "1.2.3", "direct": true, "scope": "prod", "source_file": "package-lock.json" },
+    { "ecosystem": "PyPI", "name": "example-worker-lib", "version": "0.9.0", "direct": false, "scope": "dev", "source_file": "uv.lock" }
+  ],
+  "runtime": [],
+  "exposure": { "internet_facing": null, "handles": ["payments"], "notes": "Example note." },
+  "user_context": ["EXAMPLE: public web app behind a CDN"]
+}

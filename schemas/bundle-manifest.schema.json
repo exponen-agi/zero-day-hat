@@ -1,0 +1,132 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/exponen-agi/zero-day-hat/schemas/bundle-manifest.schema.json",
+  "title": "Bundle manifest",
+  "description": "Manifest of a feed release bundle. Built by CI and attached to a signed release. Never committed. The engine verifies the signature, then each file hash, before use.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "feed_version",
+    "generated_at",
+    "min_engine_version",
+    "tiers",
+    "files",
+    "sources",
+    "bundle_sha256"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "feed_version": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Version identifier of this feed release."
+    },
+    "generated_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "min_engine_version": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Oldest engine version able to read this bundle."
+    },
+    "tiers": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "hot",
+        "warm",
+        "cold"
+      ],
+      "description": "Number of overlays per tier.",
+      "properties": {
+        "hot": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "warm": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "cold": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "files": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "path",
+          "sha256",
+          "bytes",
+          "tier"
+        ],
+        "properties": {
+          "path": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Path relative to the bundle root."
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "bytes": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "tier": {
+            "enum": [
+              "hot",
+              "warm",
+              "cold"
+            ]
+          }
+        }
+      }
+    },
+    "sources": {
+      "type": "array",
+      "description": "Upstream sources the pipeline read to build this release.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "url",
+          "retrieved_at"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "url": {
+            "type": "string",
+            "format": "uri"
+          },
+          "retrieved_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      }
+    },
+    "bundle_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "description": "Hash over the ordered file hashes. Exact construction is defined in the plan."
+    },
+    "$comment": {
+      "type": "string",
+      "description": "Free-text note. Used to label example files."
+    }
+  }
+}
