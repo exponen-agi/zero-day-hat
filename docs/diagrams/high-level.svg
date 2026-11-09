@@ -1,0 +1,146 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 700" width="1000" height="700" role="img">
+<title>Zero-Day Hat high-level architecture</title>
+<desc>Architecture of a repo-aware vulnerability filter. A remote feed service ingests advisories and publishes a signed feed to a local engine. The engine builds a repo fingerprint, then narrows candidates through match, usage, exposure and LLM triage stages, logging what it drops. Agents call it through an MCP server and schedulers through a CLI. An offline learning loop turns feedback into proposals that a human approves before they change the fingerprint and relevance rules.</desc>
+<style>
+svg{--bg:#ffffff;--fg:#1b2326;--surface:#ffffff;--line:#9aa7ac;--muted:#5d6c72;--accent:#0b6e6e;--accent-soft:#dcefed;--human:#9a4a0a;--human-soft:#fbe9d6}
+@media (prefers-color-scheme: dark){svg{--bg:#12181a;--fg:#e4eaec;--surface:#1b2427;--line:#51636a;--muted:#93a5ab;--accent:#4fc3bd;--accent-soft:#17383a;--human:#e9a35f;--human-soft:#3a2a17}}
+.bg{fill:var(--bg)}
+text{fill:var(--fg);font-family:system-ui,-apple-system,"Segoe UI",Helvetica,Arial,sans-serif;font-size:12px}
+.s{font-size:11px;fill:var(--muted)}.b{font-weight:600}
+.z{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:10.5px;letter-spacing:.08em;fill:var(--muted)}
+.lbl{font-size:11px;fill:var(--muted);font-style:italic}
+.zone{fill:none;stroke:var(--line);stroke-width:1.2;stroke-dasharray:6 4}
+.eng{fill:none;stroke:var(--fg);stroke-width:1.4}
+.box{fill:var(--surface);stroke:var(--line);stroke-width:1.2}
+.stage{fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.3}
+.core{fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.3}
+.ours{fill:var(--surface);stroke:var(--accent);stroke-width:1.4;stroke-dasharray:5 3}
+.human{fill:var(--human-soft);stroke:var(--human);stroke-width:1.4}
+.ln{fill:none;stroke:var(--fg);stroke-width:1.3;marker-end:url(#ah)}
+.ln-human{fill:none;stroke:var(--human);stroke-width:1.6;marker-end:url(#ah-h)}
+.ln-drop{fill:none;stroke:var(--muted);stroke-width:1.2;stroke-dasharray:4 3;marker-end:url(#ah-m)}
+.mk{fill:var(--fg)}.mk-h{fill:var(--human)}.mk-m{fill:var(--muted)}
+</style>
+<rect class="bg" width="1000" height="700"/>
+        <defs>
+          <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="mk" d="M0 0L10 5L0 10z"/></marker>
+          <marker id="ah-h" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="mk-h" d="M0 0L10 5L0 10z"/></marker>
+          <marker id="ah-m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="mk-m" d="M0 0L10 5L0 10z"/></marker>
+        </defs>
+
+        <!-- REMOTE ZONE -->
+        <rect class="zone" x="10" y="60" width="330" height="420" rx="6"/>
+        <text class="z" x="24" y="78">FEED PUBLISHER · NEVER SEES YOUR CODE</text>
+
+        <rect class="box" x="24" y="90" width="150" height="40" rx="4"/><text x="99" y="115" text-anchor="middle">OSV · GHSA · NVD</text>
+        <rect class="box" x="24" y="140" width="150" height="40" rx="4"/><text x="99" y="165" text-anchor="middle">CISA KEV</text>
+        <rect class="box" x="24" y="190" width="150" height="40" rx="4"/><text x="99" y="215" text-anchor="middle">Vendor notes · PoCs</text>
+        <rect class="box" x="24" y="240" width="150" height="40" rx="4"/><text x="99" y="265" text-anchor="middle">Malicious-package feeds</text>
+        <path class="ln" d="M174 110H214"/><path class="ln" d="M174 160H214"/><path class="ln" d="M174 210H214"/><path class="ln" d="M174 260H214"/>
+
+        <rect class="box" x="214" y="90" width="112" height="190" rx="4"/>
+        <text x="270" y="172" text-anchor="middle" class="b">Ingest</text>
+        <text x="270" y="190" text-anchor="middle" class="s">dedupe,</text>
+        <text x="270" y="205" text-anchor="middle" class="s">normalize</text>
+        <path class="ln" d="M270 280V312"/>
+        <rect class="box" x="214" y="312" width="112" height="56" rx="4"/>
+        <text x="270" y="336" text-anchor="middle" class="b">Draft rules</text>
+        <text x="270" y="353" text-anchor="middle" class="s">LLM + review</text>
+        <path class="ln" d="M270 368V400"/>
+        <rect class="box" x="214" y="400" width="112" height="44" rx="4"/>
+        <text x="270" y="418" text-anchor="middle" class="b">Sign</text>
+        <text x="270" y="434" text-anchor="middle" class="s">+ publish</text>
+
+        <!-- signed feed into the local matcher -->
+        <path class="ln" d="M326 422H400V333H466"/>
+        <text class="lbl" transform="rotate(-90 391 378)" x="391" y="378" text-anchor="middle">signed feed release</text>
+
+        <!-- LOCAL ZONE -->
+        <rect class="zone" x="430" y="60" width="560" height="480" rx="6"/>
+        <text class="z" x="446" y="78">LOCAL · YOUR MACHINE OR CI · SOURCE CODE STAYS HERE</text>
+
+        <rect class="box" x="450" y="90" width="160" height="44" rx="4"/>
+        <text x="530" y="109" text-anchor="middle" class="b">Agent · IDE · CLI</text>
+        <text x="530" y="125" text-anchor="middle" class="s">Claude Code, Cursor, Codex</text>
+        <path class="ln" d="M530 134V160"/>
+        <rect class="box" x="450" y="160" width="160" height="36" rx="4"/>
+        <text x="530" y="183" text-anchor="middle">MCP server (stdio)</text>
+
+        <rect class="box" x="630" y="90" width="160" height="44" rx="4"/>
+        <text x="710" y="109" text-anchor="middle" class="b">Scheduler / trigger</text>
+        <text x="710" y="125" text-anchor="middle" class="s">policy gate</text>
+        <path class="ln" d="M710 134V160"/>
+        <rect class="box" x="630" y="160" width="160" height="36" rx="4"/>
+        <text x="710" y="183" text-anchor="middle">CLI / GitHub Action</text>
+
+        <path class="ln" d="M530 196V230"/><text class="lbl" x="538" y="217">on demand</text>
+        <path class="ln" d="M710 196V230"/><text class="lbl" x="718" y="217">scheduled</text>
+
+        <!-- ENGINE -->
+        <rect class="eng" x="450" y="230" width="340" height="290" rx="6"/>
+        <text class="z" x="466" y="247">ENGINE · ONE CODEBASE, TWO FRONT ENDS</text>
+
+        <rect class="box" x="466" y="256" width="308" height="40" rx="4"/>
+        <text x="620" y="273" text-anchor="middle" class="b">Repo fingerprint</text>
+        <text x="620" y="289" text-anchor="middle" class="s">deps · versions · stack · exposure</text>
+        <path class="ln" d="M620 296V316"/>
+
+        <rect class="stage" x="466" y="316" width="308" height="34" rx="4"/><text x="620" y="337" text-anchor="middle">1  Match: package + version range</text>
+        <path class="ln" d="M620 350V366"/>
+        <rect class="stage" x="484" y="366" width="272" height="34" rx="4"/><text x="620" y="387" text-anchor="middle">2  Usage: is the vulnerable code called?</text>
+        <path class="ln" d="M620 400V416"/>
+        <rect class="stage" x="502" y="416" width="236" height="34" rx="4"/><text x="620" y="437" text-anchor="middle">3  Exposure: reachable from input?</text>
+        <path class="ln" d="M620 450V466"/>
+        <rect class="stage" x="520" y="466" width="200" height="34" rx="4"/><text x="620" y="487" text-anchor="middle">4  LLM triage: explain + fix</text>
+
+        <!-- right column -->
+        <rect class="box" x="820" y="256" width="150" height="40" rx="4"/>
+        <text x="895" y="273" text-anchor="middle" class="b">Repo files</text>
+        <text x="895" y="289" text-anchor="middle" class="s">+ user notes</text>
+        <path class="ln" d="M820 276H774"/>
+
+        <rect class="box" x="820" y="316" width="150" height="128" rx="4"/>
+        <text x="895" y="352" text-anchor="middle" class="b">Dropped, with</text>
+        <text x="895" y="369" text-anchor="middle" class="b">the reason logged</text>
+        <text x="895" y="393" text-anchor="middle" class="s">plus a "watch" tier</text>
+        <text x="895" y="408" text-anchor="middle" class="s">for near misses</text>
+        <path class="ln-drop" d="M774 333H820"/>
+        <path class="ln-drop" d="M756 383H820"/>
+        <path class="ln-drop" d="M738 433H820"/>
+        <text class="lbl" x="778" y="328">dropped</text>
+
+        <rect class="box" x="820" y="466" width="150" height="34" rx="4"/>
+        <text x="895" y="487" text-anchor="middle" class="b">Findings → agent / PR</text>
+        <path class="ln" d="M720 483H820"/>
+        <text class="lbl" x="742" y="477">survivors</text>
+
+        <!-- feedback up-to-down -->
+        <path class="ln" d="M895 500V608"/>
+        <text class="lbl" x="887" y="558" text-anchor="end">confirm / dismiss</text>
+
+        <!-- LEARNING ZONE -->
+        <rect class="zone" x="10" y="570" width="980" height="120" rx="6"/>
+        <text class="z" x="26" y="589">LEARNING LOOP · HARNESS2-STYLE · OFFLINE · PROPOSALS ONLY</text>
+
+        <rect class="box" x="820" y="608" width="150" height="56" rx="4"/>
+        <text x="895" y="632" text-anchor="middle" class="b">Feedback</text>
+        <text x="895" y="649" text-anchor="middle" class="s">confirmed / dismissed</text>
+        <path class="ln" d="M820 636H790"/>
+
+        <rect class="box" x="630" y="608" width="160" height="56" rx="4"/>
+        <text x="710" y="632" text-anchor="middle" class="b">Propose edits</text>
+        <text x="710" y="649" text-anchor="middle" class="s">Propose · Probe · Compose</text>
+        <path class="ln" d="M630 636H600"/>
+
+        <rect class="box" x="440" y="608" width="160" height="56" rx="4"/>
+        <text x="520" y="632" text-anchor="middle" class="b">Replay test</text>
+        <text x="520" y="649" text-anchor="middle" class="s">past CVEs as ground truth</text>
+        <path class="ln" d="M440 636H400"/>
+
+        <rect class="human" x="230" y="608" width="170" height="56" rx="4"/>
+        <text x="315" y="632" text-anchor="middle" class="b">Human approves</text>
+        <text x="315" y="649" text-anchor="middle" class="s">guardrails stay locked</text>
+
+        <path class="ln-human" d="M315 608V560H480V522"/>
+        <text class="lbl" x="472" y="552" text-anchor="end">approved edits → fingerprint + relevance rules</text>
+      </svg>

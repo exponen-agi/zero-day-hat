@@ -1,0 +1,273 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/exponen-agi/zero-day-hat/schemas/overlay.schema.json",
+  "title": "Overlay",
+  "description": "Relevance knowledge for one upstream advisory. One file per advisory in the feed repo. It adds affected symbols, exploit conditions and runtime indicators. It never copies advisory text. Evidence is required.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "id",
+    "packages",
+    "exploit_status",
+    "fix",
+    "evidence",
+    "tier",
+    "provenance",
+    "updated"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1,
+      "description": "Schema version of this file."
+    },
+    "id": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Upstream primary advisory ID as published (GHSA, CVE, or other)."
+    },
+    "aliases": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "uniqueItems": true,
+      "description": "Other IDs for the same advisory."
+    },
+    "packages": {
+      "type": "array",
+      "minItems": 1,
+      "description": "Packages the overlay applies to. Ecosystem names follow OSV ecosystem strings.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "ecosystem",
+          "name"
+        ],
+        "properties": {
+          "ecosystem": {
+            "type": "string",
+            "minLength": 1,
+            "description": "OSV ecosystem string, for example npm or PyPI."
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Package name in that ecosystem."
+          }
+        }
+      }
+    },
+    "affected_symbols": {
+      "type": "array",
+      "description": "Code units that carry the vulnerability. Used by the usage stage.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "package",
+          "symbol",
+          "kind"
+        ],
+        "properties": {
+          "package": {
+            "type": "string",
+            "minLength": 1
+          },
+          "symbol": {
+            "type": "string",
+            "minLength": 1
+          },
+          "kind": {
+            "enum": [
+              "function",
+              "class",
+              "module",
+              "config",
+              "endpoint",
+              "binary"
+            ]
+          },
+          "note": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "exploit_conditions": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "description": "Plain-language conditions under which the issue is exploitable."
+    },
+    "runtime_indicators": {
+      "type": "array",
+      "description": "Observable facts that show the vulnerable component is live. Used by the exposure stage.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "kind",
+          "value"
+        ],
+        "properties": {
+          "kind": {
+            "enum": [
+              "process",
+              "library",
+              "port",
+              "header",
+              "file",
+              "env"
+            ]
+          },
+          "value": {
+            "type": "string",
+            "minLength": 1
+          },
+          "note": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "exploit_status": {
+      "enum": [
+        "unknown",
+        "none_known",
+        "poc_public",
+        "exploited_in_wild"
+      ],
+      "description": "Known exploitation state at the time of the last update."
+    },
+    "fix": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "summary",
+        "min_fixed_versions"
+      ],
+      "description": "Remediation guidance.",
+      "properties": {
+        "summary": {
+          "type": "string",
+          "minLength": 1
+        },
+        "min_fixed_versions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "ecosystem",
+              "name",
+              "version"
+            ],
+            "properties": {
+              "ecosystem": {
+                "type": "string",
+                "minLength": 1
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1
+              },
+              "version": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        },
+        "mitigations": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "evidence": {
+      "type": "array",
+      "minItems": 1,
+      "description": "Sources supporting the overlay. An overlay without evidence is rejected.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "url",
+          "title",
+          "retrieved"
+        ],
+        "properties": {
+          "url": {
+            "type": "string",
+            "format": "uri"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1
+          },
+          "retrieved": {
+            "type": "string",
+            "format": "date"
+          }
+        }
+      }
+    },
+    "tier": {
+      "enum": [
+        "hot",
+        "warm",
+        "cold"
+      ],
+      "description": "Knowledge tier by activity."
+    },
+    "provenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "drafted_by",
+        "reviewed_by",
+        "reviewed_on"
+      ],
+      "properties": {
+        "drafted_by": {
+          "enum": [
+            "llm",
+            "human"
+          ]
+        },
+        "reviewed_by": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "description": "Reviewer handles."
+        },
+        "reviewed_on": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date",
+          "description": "Null until a person reviews."
+        }
+      }
+    },
+    "updated": {
+      "type": "string",
+      "format": "date"
+    },
+    "$comment": {
+      "type": "string",
+      "description": "Free-text note. Used to label example files."
+    }
+  }
+}

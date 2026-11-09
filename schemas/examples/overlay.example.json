@@ -1,0 +1,22 @@
+{
+  "$comment": "EXAMPLE ONLY. Fake data for documentation and tests.",
+  "schema_version": 1,
+  "id": "EXAMPLE-0001",
+  "aliases": ["EXAMPLE-ALIAS-0001"],
+  "packages": [{ "ecosystem": "npm", "name": "example-web-lib" }],
+  "affected_symbols": [
+    { "package": "example-web-lib", "symbol": "parseRequest", "kind": "function", "note": "Fake symbol." }
+  ],
+  "exploit_conditions": ["The application passes untrusted input to parseRequest."],
+  "runtime_indicators": [{ "kind": "port", "value": "8080", "note": "Fake default listener." }],
+  "exploit_status": "none_known",
+  "fix": {
+    "summary": "Upgrade to the first fixed version.",
+    "min_fixed_versions": [{ "ecosystem": "npm", "name": "example-web-lib", "version": "1.2.4" }],
+    "mitigations": ["Validate input before calling parseRequest."]
+  },
+  "evidence": [{ "url": "https://example.com/advisories/EXAMPLE-0001", "title": "Example advisory page", "retrieved": "2026-11-07" }],
+  "tier": "hot",
+  "provenance": { "drafted_by": "llm", "reviewed_by": ["example-reviewer"], "reviewed_on": "2026-11-07" },
+  "updated": "2026-11-07"
+}

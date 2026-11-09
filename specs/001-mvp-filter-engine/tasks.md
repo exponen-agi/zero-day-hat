@@ -1,0 +1,88 @@
+# Tasks: MVP Filter Engine (v0.1)
+
+**Input**: Design documents from `/specs/001-mvp-filter-engine/`
+
+**Prerequisites**: plan.md, spec.md, research.md, data-model.md, contracts/
+
+**Tests**: Included. The constitution requires test first for engine logic.
+
+## Format: `[ID] [P?] [Story] Description`
+
+- **[P]**: Can run in parallel (different files, no dependencies)
+- **[Story]**: US1 scan, US2 feed trust, US3 explain and fix, US4 skill and schedule
+
+## Phase 1: Setup
+
+- [ ] T001 Create workspace and packages per plan in `packages/` and `package.json`
+- [ ] T002 [P] Add CI jobs for existing gates (skills, evals, doc coherence, schema validation)
+- [ ] T003 [P] Add schema validation helper and fixtures with fake IDs in `packages/engine/tests/fixtures/`
+
+## Phase 2: Foundational
+
+- [ ] T004 Resolve [NEEDS CLARIFICATION] items FR-013, FR-014, FR-016 or record the v0.1 defaults in spec.md
+- [ ] T005 Verify OSV access method, library choices and MCP SDK per research.md, update research.md
+- [ ] T006 [P] Define TypeScript types generated from `schemas/*.schema.json` in `packages/engine/src/types/`
+- [ ] T007 Implement finding and stage model with mandatory drop reasons in `packages/engine/src/findings.ts`
+
+**Checkpoint**: Types and finding model ready.
+
+## Phase 3: User Story 1 - Scan and filter (P1) MVP
+
+**Goal**: `scan` returns validated findings with reasons for every drop.
+
+**Independent Test**: Fixture repos and the replay benchmark.
+
+- [ ] T008 [P] [US1] Contract test: scan output validates against finding schema in `packages/engine/tests/contract/finding.test.ts`
+- [ ] T009 [P] [US1] Test: every dropped finding has a stage and reason in `packages/engine/tests/unit/drops.test.ts`
+- [ ] T010 [P] [US1] Test: scan makes no network call besides feed and OSV in `packages/engine/tests/integration/egress.test.ts`
+- [ ] T011 [P] [US1] npm lockfile parser in `packages/engine/src/fingerprint/npm.ts`
+- [ ] T012 [P] [US1] PyPI lockfile parser in `packages/engine/src/fingerprint/pypi.ts`
+- [ ] T013 [US1] Fingerprint builder in `packages/engine/src/fingerprint/index.ts` (depends on T011, T012)
+- [ ] T014 [P] [US1] OSV client with cache in `packages/engine/src/osv/`
+- [ ] T015 [US1] Match stage with ecosystem version rules in `packages/engine/src/stages/match.ts` (depends on T013, T014)
+- [ ] T016 [US1] Overlay join by ID and alias in `packages/engine/src/overlay.ts`
+- [ ] T017 [US1] Usage stage (import and symbol check) in `packages/engine/src/stages/usage.ts`
+- [ ] T018 [US1] Exposure stage from user context in `packages/engine/src/stages/exposure.ts`
+- [ ] T019 [US1] Disposition rules per data-model.md in `packages/engine/src/disposition.ts`
+- [ ] T020 [US1] `scan` in engine and CLI in `packages/engine/src/scan.ts`, `packages/cli/`
+- [ ] T021 [P] [US1] Replay benchmark runner over `evals/` in `packages/bench/`
+- [ ] T022 [US1] Verify benchmark cases against OSV and replace unverified cases with 20 to 30 checked ones in `evals/`
+
+**Checkpoint**: Replay benchmark runs. Surfaced rate on replayed cases is measured.
+
+## Phase 4: User Story 2 - Feed trust (P1)
+
+**Goal**: Only verified feeds influence results.
+
+- [ ] T023 [P] [US2] Tests with good, tampered and unsigned bundle fixtures in `packages/engine/tests/unit/verify.test.ts`
+- [ ] T024 [US2] Verifier interface and first implementation in `packages/engine/src/feed/verify.ts` (after FR-016 decision)
+- [ ] T025 [US2] Bundle loader with last-good fallback in `packages/engine/src/feed/load.ts`
+- [ ] T026 [US2] `feed_status` in engine and CLI
+- [ ] T027 [P] [US2] Bundle builder and manifest validation in `pipeline/` (Python)
+- [ ] T028 [US2] Staleness warning in scan output
+
+## Phase 5: User Story 3 - Explain and propose fix (P2)
+
+- [ ] T029 [P] [US3] Test: `propose_fix` leaves working tree byte-identical in `packages/engine/tests/integration/propose-fix.test.ts`
+- [ ] T030 [P] [US3] `explain_finding` in `packages/engine/src/explain.ts`
+- [ ] T031 [US3] `propose_fix` for dependency bumps in `packages/engine/src/fix/propose.ts`
+- [ ] T032 [US3] Optional LLM triage of survivors with cache in `packages/engine/src/llm/` (works when disabled)
+
+## Phase 6: User Story 4 - MCP server and skill (P3)
+
+- [ ] T033 [P] [US4] Contract tests for the four tools against `contracts/mcp-tools.md` in `packages/mcp-server/tests/`
+- [ ] T034 [US4] MCP server registering the four tools in `packages/mcp-server/src/`
+- [ ] T035 [US4] Run the skill's scheduled prompt by hand against a fixture and record the output
+- [ ] T036 [P] [US4] Keep `skills/zero-day-hat/` passing `node scripts/check-skills.js skills --strict`
+
+## Phase 7: Polish and validation
+
+- [ ] T037 [P] Update `AGENTS.md` build and test commands, `CHANGELOG.md`
+- [ ] T038 Run the quickstart validation and 5 to 10 real-repo labelling run, record the go or stop decision against INTENT.md criteria
+
+## Dependencies and Order
+
+- Setup, then Foundational, then stories. US1 and US2 are both P1 and can run in parallel after Phase 2.
+- US3 needs findings from US1. US4 needs the tools from US1 to US3.
+- Tests are written first and must fail before their implementation.
+- T022 gates any claim about benchmark results.

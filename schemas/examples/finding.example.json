@@ -1,0 +1,17 @@
+{
+  "$comment": "EXAMPLE ONLY. Fake data for documentation and tests.",
+  "schema_version": 1,
+  "id": "finding-example-0001",
+  "advisory": { "id": "EXAMPLE-0001", "aliases": ["EXAMPLE-ALIAS-0001"], "severity": "high", "source": "OSV" },
+  "subject": { "ecosystem": "npm", "name": "example-web-lib", "version": "1.2.3", "location": "package-lock.json" },
+  "stages": {
+    "match": { "status": "pass", "reason": "Version 1.2.3 is inside the affected range." },
+    "usage": { "status": "pass", "reason": "Affected symbol is imported by src/app.js." },
+    "exposure": { "status": "unknown", "reason": "No runtime data available." }
+  },
+  "disposition": "surfaced",
+  "reason": "Match and usage passed. Exposure is unknown, so the finding is not dropped.",
+  "overlay": { "used": true, "feed_version": "example-2026-11-07.1" },
+  "proposed_fix": { "kind": "dependency_bump", "summary": "Bump example-web-lib to the first fixed version.", "requires_approval": true },
+  "created": "2026-11-07T10:05:00Z"
+}

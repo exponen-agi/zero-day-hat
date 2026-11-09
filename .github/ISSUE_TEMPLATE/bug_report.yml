@@ -1,0 +1,30 @@
+name: Bug report
+description: Something in the repository is wrong or broken
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        The project is pre-alpha. Bugs today are in docs, specs, schemas, skills or gate scripts.
+        For vulnerabilities, use private reporting instead (see SECURITY.md).
+  - type: textarea
+    id: what
+    attributes:
+      label: What is wrong
+      description: What you expected and what you saw.
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to reproduce
+      description: Commands run and their output.
+    validations:
+      required: true
+  - type: input
+    id: env
+    attributes:
+      label: Environment
+      description: OS and Node version
+    validations:
+      required: false

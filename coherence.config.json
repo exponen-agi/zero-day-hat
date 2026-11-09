@@ -1,0 +1,60 @@
+{
+  "_doc": "doc-coherence registry. Declares the single canonical owner of each fact so other docs link to it instead of restating it. Enforced by `node scripts/check-doc-coherence.js --strict`.",
+  "include": ["**/*.md"],
+  "ignore": [
+    "node_modules/**",
+    ".git/**",
+    "dist/**",
+    "build/**",
+    "**/CHANGELOG.md",
+    "CODE_OF_CONDUCT.md"
+  ],
+  "generated": [
+    ".claude/skills/**",
+    ".specify/**"
+  ],
+  "authorityOrder": [
+    ".specify/memory/constitution.md",
+    "intent/INTENT.md",
+    "README.md",
+    "AGENTS.md",
+    "docs/architecture.md"
+  ],
+  "tiebreak": "codeowners",
+  "facts": [
+    {
+      "id": "kill-criteria",
+      "title": "Go and stop criteria for the project",
+      "owner": "intent/INTENT.md#success-and-kill-criteria",
+      "rule": "owner-only",
+      "markers": [
+        "Stop or fold the filter into an existing open-source scanner"
+      ],
+      "allow": [],
+      "note": "The criteria are decided in INTENT.md. Other documents link to them."
+    },
+    {
+      "id": "not-a-mirror",
+      "title": "The feed is not a copy of any advisory database",
+      "owner": "intent/INTENT.md#what-it-is-not",
+      "rule": "owner-only",
+      "markers": [
+        "Not a mirror of any advisory database."
+      ],
+      "allow": [],
+      "note": "Why overlays are used instead of copies is explained in docs/knowledge-tiers.md."
+    },
+    {
+      "id": "one-sentence",
+      "title": "One-sentence definition of the product",
+      "owner": "intent/INTENT.md#one-sentence",
+      "rule": "owner-only",
+      "markers": [
+        "keeps a codebase and its",
+        "running workloads safe from newly disclosed vulnerabilities"
+      ],
+      "allow": [],
+      "note": "Other documents may summarise the product in their own words but must not copy this sentence."
+    }
+  ]
+}

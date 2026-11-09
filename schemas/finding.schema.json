@@ -1,0 +1,198 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/exponen-agi/zero-day-hat/schemas/finding.schema.json",
+  "title": "Finding",
+  "description": "Engine output for one advisory matched against one subject. Every finding is recorded, including dropped ones, with the reason per stage.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "id",
+    "advisory",
+    "subject",
+    "stages",
+    "disposition",
+    "reason",
+    "overlay",
+    "proposed_fix",
+    "created"
+  ],
+  "$defs": {
+    "stage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "status",
+        "reason"
+      ],
+      "properties": {
+        "status": {
+          "enum": [
+            "pass",
+            "drop",
+            "unknown",
+            "skipped"
+          ],
+          "description": "skipped means the stage did not run, for example no overlay or no runtime data."
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    }
+  },
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "id": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Stable finding ID, derived from advisory and subject."
+    },
+    "advisory": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "source"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "aliases": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "severity": {
+          "type": "string",
+          "description": "As published upstream. Empty if upstream gives none."
+        },
+        "source": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Upstream database, for example OSV."
+        }
+      }
+    },
+    "subject": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "ecosystem",
+        "name",
+        "version"
+      ],
+      "properties": {
+        "ecosystem": {
+          "type": "string",
+          "minLength": 1
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "location": {
+          "type": "string",
+          "description": "Lockfile or runtime location."
+        }
+      }
+    },
+    "stages": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "match",
+        "usage",
+        "exposure"
+      ],
+      "properties": {
+        "match": {
+          "$ref": "#/$defs/stage"
+        },
+        "usage": {
+          "$ref": "#/$defs/stage"
+        },
+        "exposure": {
+          "$ref": "#/$defs/stage"
+        }
+      }
+    },
+    "disposition": {
+      "enum": [
+        "surfaced",
+        "dropped",
+        "watch"
+      ]
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Why the disposition was chosen."
+    },
+    "overlay": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "used"
+      ],
+      "properties": {
+        "used": {
+          "type": "boolean"
+        },
+        "feed_version": {
+          "type": "string"
+        }
+      }
+    },
+    "proposed_fix": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "summary",
+            "requires_approval"
+          ],
+          "properties": {
+            "kind": {
+              "enum": [
+                "dependency_bump",
+                "config_change",
+                "patch"
+              ]
+            },
+            "summary": {
+              "type": "string",
+              "minLength": 1
+            },
+            "requires_approval": {
+              "const": true
+            }
+          }
+        }
+      ]
+    },
+    "created": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "$comment": {
+      "type": "string",
+      "description": "Free-text note. Used to label example files."
+    }
+  }
+}
