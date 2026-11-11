@@ -10,6 +10,8 @@ is adapted from [FerroxLabs/agents-md](https://github.com/FerroxLabs/agents-md).
 What this project is, in one page, is in [`intent/INTENT.md`](intent/INTENT.md). Read it
 before proposing design changes. It wins over this file on product questions.
 
+**Resuming work? Start at [`intent/NEXT.md`](intent/NEXT.md).** It is the ordered list of next steps.
+
 ---
 
 ## 0. Non-negotiables

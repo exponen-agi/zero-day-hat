@@ -20,4 +20,5 @@ The success and kill criteria in INTENT.md are evaluated after v0.1. If the filt
 little or misses replayed cases, the project stops or folds into an existing open-source
 scanner.
 
-Track progress in [`CHANGELOG.md`](CHANGELOG.md) and the issue tracker.
+The ordered next steps are in [`intent/NEXT.md`](intent/NEXT.md). Track progress in
+[`CHANGELOG.md`](CHANGELOG.md) and the issue tracker.

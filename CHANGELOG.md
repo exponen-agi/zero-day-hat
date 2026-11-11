@@ -8,6 +8,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- `intent/NEXT.md`: the ordered next steps, recommendations and repo settings checklist.
 - Repository initialised at the design stage: product intent, agent operating rules,
   Spec Kit configuration, vendored build-time skills, and the doc coherence, skill, eval
   and tracing-name gate scripts.
