@@ -1,0 +1,26 @@
+# EXAMPLE ONLY. Fake data for documentation and tests.
+schema_version: 0
+pack: example-pack
+rules:
+  - id: example-rule-0001
+    title: Fictional unsafe call to parseConfig
+    advisories:
+      - EXAMPLE-0001
+    applies_to:
+      ecosystem: npm
+      package: example-package
+      versions: "<0.0.0"
+    detection:
+      kind: call
+      pattern: "parseConfig(..., { strict: false })"
+      note: Fictional.
+    evidence:
+      - url: https://example.com/advisories/EXAMPLE-0001
+        title: Placeholder evidence link
+        retrieved: "2026-11-07"
+    provenance:
+      drafted_by: human
+      reviewed_by:
+        - example-reviewer
+      reviewed_on: "2026-11-07"
+updated: "2026-11-07"
