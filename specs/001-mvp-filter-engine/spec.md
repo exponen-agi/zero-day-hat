@@ -130,15 +130,19 @@ A user installs the skill, which sets up a scheduled job that calls `feed_status
 - **FR-011**: The repository MUST include a replay benchmark runner that reports surfaced rate on
   replayed cases and drop rate on a real-repo set, from the dataset format in `evals/`.
 - **FR-012**: The skill MUST create a recurring job that does not rely on a perpetual subagent.
-- **FR-013**: Ecosystems beyond npm and PyPI are [NEEDS CLARIFICATION: which ecosystems come next,
-  for example Maven, Go, crates.io, RubyGems, NuGet]. v0.1 supports npm and PyPI only. The benchmark
-  seed includes Maven cases, which need an explicit decision on whether Maven joins v0.1.
-- **FR-014**: The usage stage depth is [NEEDS CLARIFICATION: import-level check only, static call graph,
-  or input tracing]. v0.1 assumes import and symbol-reference checks only.
+- **FR-013**: v0.1 supports npm and PyPI only. Maven is the next ecosystem, right after v0.1,
+  because the replay benchmark includes Maven cases. Until then the benchmark runner reports
+  Maven cases as not evaluated and never counts them as passes.
+- **FR-014**: The usage stage in v0.1 does import and symbol-reference checks only. Call graphs
+  and input tracing are deferred.
 - **FR-015**: Exposure inputs in v0.1 are limited to user-supplied context and fingerprint fields. The
   runtime collector is v0.2.
-- **FR-016**: Feed signing uses [NEEDS CLARIFICATION: cosign keyless via GitHub Actions or a project
-  key]. The verifier interface MUST hide the choice so either can be used.
+- **FR-016**: Feed signing uses cosign keyless through GitHub Actions OIDC, so there is no key to
+  store or rotate. The verifier interface MUST hide the choice so a project key can replace it.
+
+FR-013, FR-014 and FR-016 are the v0.1 defaults recommended in
+[`intent/NEXT.md`](../../intent/NEXT.md) (N-01), recorded on 2026-11-14 under task T004. They
+close the open questions for v0.1 only, and the maintainer can overturn any of them here.
 
 ### Key Entities
 
@@ -166,9 +170,9 @@ the first run, not results.
 
 ## Assumptions
 
-- Users have Node 22 or newer and lockfiles committed.
+- Users have Node 22.18 or newer and lockfiles committed.
 - OSV is the upstream match source for v0.1. Its data may be queried live or from a local cache.
 - Overlays are sparse. Most advisories have none, so match-only behaviour must be useful alone.
-- The replay benchmark cases are checked against OSV before use. The example in
-  `evals/cve-replay.example.json` is unverified.
+- The replay benchmark cases in `evals/cve-replay.json` are checked against OSV before use, with
+  `npm run replay:verify`.
 - Managed edition, runtime collector, apply_fix and the learning loop are out of scope for v0.1.
