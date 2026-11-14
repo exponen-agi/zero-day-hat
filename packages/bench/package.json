@@ -1,0 +1,11 @@
+{
+  "name": "@zero-day-hat/bench",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Zero-Day Hat replay benchmark runner (pre-alpha).",
+  "license": "MIT",
+  "type": "module",
+  "dependencies": {
+    "@zero-day-hat/engine": "0.0.0"
+  }
+}

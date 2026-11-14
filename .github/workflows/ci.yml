@@ -22,6 +22,18 @@ jobs:
           node-version: 22
       - run: npm run check
 
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+
   markdown:
     runs-on: ubuntu-latest
     steps:

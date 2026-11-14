@@ -1,0 +1,26 @@
+{
+  "name": "example-app",
+  "version": "1.0.0",
+  "lockfileVersion": 3,
+  "requires": true,
+  "packages": {
+    "": {
+      "name": "example-app",
+      "version": "1.0.0",
+      "dependencies": { "example-package": "^1.2.0", "example-alias": "npm:example-real@^2.0.0" },
+      "devDependencies": { "example-dev-tool": "^3.0.0" }
+    },
+    "node_modules/example-package": {
+      "version": "1.2.3",
+      "resolved": "https://registry.npmjs.org/example-package/-/example-package-1.2.3.tgz",
+      "dependencies": { "example-transitive": "^0.4.0" }
+    },
+    "node_modules/example-transitive": { "version": "0.4.1" },
+    "node_modules/example-package/node_modules/example-transitive": { "version": "0.3.0" },
+    "node_modules/example-alias": { "name": "example-real", "version": "2.0.1" },
+    "node_modules/example-dev-tool": { "version": "3.1.0", "dev": true },
+    "node_modules/@example/scoped": { "version": "5.0.0", "dev": true },
+    "node_modules/example-workspace": { "resolved": "packages/example-workspace", "link": true },
+    "packages/example-workspace": { "name": "example-workspace", "version": "0.0.1" }
+  }
+}

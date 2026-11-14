@@ -1,0 +1,72 @@
+import type { OsvEvent, OsvRecord, Stage, Subject } from "../types.ts";
+import { compareVersions, normalizeName } from "../versions.ts";
+
+const eventVersion = (e: OsvEvent) => e.introduced ?? e.fixed ?? e.last_affected ?? e.limit ?? "0";
+
+/**
+ * The OSV range evaluation algorithm (https://ossf.github.io/osv-schema/#evaluation).
+ * Returns null when a version cannot be ordered, so the caller reports unknown instead of guessing.
+ */
+function inRange(ecosystem: string, version: string, events: OsvEvent[]): boolean | null {
+  // "0" is OSV's marker for "before every version" and is not itself a version.
+  const cmp = (a: string, b: string) => (a === "0" ? (b === "0" ? 0 : -1) : b === "0" ? 1 : compareVersions(ecosystem, a, b));
+  let comparable = true;
+  const order = (a: string, b: string) => {
+    const c = cmp(a, b);
+    if (c === null) comparable = false;
+    return c ?? 0;
+  };
+  const sorted = [...events].sort((a, b) => order(eventVersion(a), eventVersion(b)));
+  let affected = false;
+  for (const e of sorted) {
+    if (e.introduced !== undefined) {
+      if (order(version, e.introduced) >= 0) affected = true;
+    } else if (e.fixed !== undefined) {
+      if (order(version, e.fixed) >= 0) affected = false;
+    } else if (e.last_affected !== undefined) {
+      if (order(version, e.last_affected) > 0) affected = false;
+    }
+  }
+  return comparable ? affected : null;
+}
+
+const describe = (events: OsvEvent[]) =>
+  events.map((e) => Object.entries(e).map(([k, v]) => `${k} ${v}`).join(" ")).join(", ");
+
+/** Stage 1: is this installed version inside the advisory's affected versions? */
+export function matchAdvisory(subject: Pick<Subject, "ecosystem" | "name" | "version">, advisory: OsvRecord): Stage {
+  const { ecosystem, name, version } = subject;
+  const wanted = normalizeName(ecosystem, name);
+  const entries = (advisory.affected ?? []).filter(
+    (a) => a.package?.ecosystem === ecosystem && normalizeName(ecosystem, a.package.name) === wanted,
+  );
+  if (entries.length === 0) {
+    return { status: "drop", reason: `${advisory.id} lists no affected entry for ${ecosystem} package ${name}` };
+  }
+  let uncomparable = false;
+  const outside: string[] = [];
+  for (const entry of entries) {
+    if (entry.versions?.includes(version)) {
+      return { status: "pass", reason: `${version} is listed as an affected version in ${advisory.id}` };
+    }
+    for (const range of entry.ranges ?? []) {
+      if (range.type === "GIT") continue; // commit ranges say nothing about a package version
+      const result = inRange(ecosystem, version, range.events);
+      if (result === true) {
+        return { status: "pass", reason: `${version} is inside the affected range of ${advisory.id} (${describe(range.events)})` };
+      }
+      if (result === null) uncomparable = true;
+      else outside.push(describe(range.events));
+    }
+  }
+  if (uncomparable) {
+    return {
+      status: "unknown",
+      reason: `could not compare ${ecosystem} version ${version} with the ranges of ${advisory.id}, so it is not dropped`,
+    };
+  }
+  return {
+    status: "drop",
+    reason: `${version} is outside every affected range of ${advisory.id}` + (outside.length ? ` (${outside.join("; ")})` : ""),
+  };
+}
