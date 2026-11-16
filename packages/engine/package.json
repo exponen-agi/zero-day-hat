@@ -1,0 +1,13 @@
+{
+  "name": "@zero-day-hat/engine",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Zero-Day Hat filter engine (pre-alpha).",
+  "license": "MIT",
+  "type": "module",
+  "exports": "./src/index.ts",
+  "dependencies": {
+    "@renovatebot/pep440": "^5.0.1",
+    "semver": "^7.8.6"
+  }
+}

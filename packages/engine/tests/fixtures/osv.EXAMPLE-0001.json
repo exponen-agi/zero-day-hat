@@ -1,0 +1,33 @@
+{
+  "$comment": "FAKE advisory in OSV shape for tests. EXAMPLE-0001 does not exist.",
+  "id": "EXAMPLE-0001",
+  "aliases": ["EXAMPLE-ALIAS-0001"],
+  "modified": "2026-11-07T00:00:00Z",
+  "database_specific": { "severity": "HIGH" },
+  "affected": [
+    {
+      "package": { "ecosystem": "npm", "name": "example-package" },
+      "ranges": [
+        { "type": "GIT", "events": [{ "introduced": "0" }] },
+        {
+          "type": "SEMVER",
+          "events": [
+            { "introduced": "0" },
+            { "fixed": "1.2.4" },
+            { "introduced": "2.0.0" },
+            { "last_affected": "2.1.0" }
+          ]
+        }
+      ]
+    },
+    {
+      "package": { "ecosystem": "PyPI", "name": "Example_Py.Package" },
+      "ranges": [{ "type": "ECOSYSTEM", "events": [{ "introduced": "1.0" }, { "fixed": "1.10" }] }]
+    },
+    {
+      "package": { "ecosystem": "Maven", "name": "org.example:example-artifact" },
+      "versions": ["1.0.0"],
+      "ranges": [{ "type": "ECOSYSTEM", "events": [{ "introduced": "0" }, { "fixed": "1.0.1" }] }]
+    }
+  ]
+}

@@ -49,7 +49,7 @@ contributing you agree that your contribution is licensed under the repository
 
 ### Gates
 
-Requires Node 22 or newer.
+Requires Node 22.18 or newer.
 
 ```sh
 npm run check      # all gates

@@ -13,13 +13,13 @@
 
 ## Phase 1: Setup
 
-- [ ] T001 Create workspace and packages per plan in `packages/` and `package.json`
+- [x] T001 Create workspace and packages per plan in `packages/` and `package.json`
 - [ ] T002 [P] Add CI jobs for existing gates (skills, evals, doc coherence, schema validation)
 - [ ] T003 [P] Add schema validation helper and fixtures with fake IDs in `packages/engine/tests/fixtures/`
 
 ## Phase 2: Foundational
 
-- [ ] T004 Resolve [NEEDS CLARIFICATION] items FR-013, FR-014, FR-016 or record the v0.1 defaults in spec.md
+- [x] T004 Resolve [NEEDS CLARIFICATION] items FR-013, FR-014, FR-016 or record the v0.1 defaults in spec.md
 - [ ] T005 Verify OSV access method, library choices and MCP SDK per research.md, update research.md
 - [ ] T006 [P] Define TypeScript types generated from `schemas/*.schema.json` in `packages/engine/src/types/`
 - [ ] T007 Implement finding and stage model with mandatory drop reasons in `packages/engine/src/findings.ts`
@@ -35,18 +35,22 @@
 - [ ] T008 [P] [US1] Contract test: scan output validates against finding schema in `packages/engine/tests/contract/finding.test.ts`
 - [ ] T009 [P] [US1] Test: every dropped finding has a stage and reason in `packages/engine/tests/unit/drops.test.ts`
 - [ ] T010 [P] [US1] Test: scan makes no network call besides feed and OSV in `packages/engine/tests/integration/egress.test.ts`
-- [ ] T011 [P] [US1] npm lockfile parser in `packages/engine/src/fingerprint/npm.ts`
+- [x] T011 [P] [US1] npm lockfile parser in `packages/engine/src/fingerprint/npm.ts`
 - [ ] T012 [P] [US1] PyPI lockfile parser in `packages/engine/src/fingerprint/pypi.ts`
 - [ ] T013 [US1] Fingerprint builder in `packages/engine/src/fingerprint/index.ts` (depends on T011, T012)
-- [ ] T014 [P] [US1] OSV client with cache in `packages/engine/src/osv/`
-- [ ] T015 [US1] Match stage with ecosystem version rules in `packages/engine/src/stages/match.ts` (depends on T013, T014)
+- [x] T014 [P] [US1] OSV client with cache in `packages/engine/src/osv/`
+- [x] T015 [US1] Match stage with ecosystem version rules in `packages/engine/src/stages/match.ts` (depends on T013, T014)
 - [ ] T016 [US1] Overlay join by ID and alias in `packages/engine/src/overlay.ts`
 - [ ] T017 [US1] Usage stage (import and symbol check) in `packages/engine/src/stages/usage.ts`
 - [ ] T018 [US1] Exposure stage from user context in `packages/engine/src/stages/exposure.ts`
 - [ ] T019 [US1] Disposition rules per data-model.md in `packages/engine/src/disposition.ts`
 - [ ] T020 [US1] `scan` in engine and CLI in `packages/engine/src/scan.ts`, `packages/cli/`
-- [ ] T021 [P] [US1] Replay benchmark runner over `evals/` in `packages/bench/`
-- [ ] T022 [US1] Verify benchmark cases against OSV and replace unverified cases with 20 to 30 checked ones in `evals/`
+- [x] T021 [P] [US1] Replay benchmark runner over `evals/` in `packages/bench/`
+- [x] T022 [US1] Verify benchmark cases against OSV and replace unverified cases with 20 to 30 checked ones in `evals/`
+
+Built early for the Phase B slice in `intent/NEXT.md` (N-10): T011, T014, T015, T021, T022, and a
+first part of T008, T009 and T007 (stage-1 findings only, hand-written types). T005 is partly
+done, see research.md. `packages/engine/src/scan.ts` is stage 1 only and is not T020.
 
 **Checkpoint**: Replay benchmark runs. Surfaced rate on replayed cases is measured.
 

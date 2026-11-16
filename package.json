@@ -6,7 +6,7 @@
   "license": "MIT",
   "type": "commonjs",
   "engines": {
-    "node": ">=22"
+    "node": ">=22.18"
   },
   "scripts": {
     "check:docs": "node scripts/check-doc-coherence.js --strict",
@@ -14,6 +14,20 @@
     "check:evals": "node scripts/check-evals.js evals --strict",
     "check:semconv": "node scripts/check-semconv.js templates/tracing --strict",
     "check": "npm run check:docs && npm run check:skills && npm run check:evals && npm run check:semconv",
-    "lint:md": "npx --yes markdownlint-cli2@0.18.1"
+    "lint:md": "npx --yes markdownlint-cli2@0.18.1",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "node --test \"packages/*/tests/**/*.test.ts\"",
+    "replay": "node packages/bench/src/cli.ts replay evals/cve-replay.json",
+    "replay:verify": "node packages/bench/src/cli.ts verify evals/cve-replay.json"
+  },
+  "workspaces": [
+    "packages/*"
+  ],
+  "devDependencies": {
+    "@types/node": "^22.20.5",
+    "@types/semver": "^7.8.0",
+    "ajv": "^8.20.0",
+    "ajv-formats": "^3.0.1",
+    "typescript": "^7.0.2"
   }
 }

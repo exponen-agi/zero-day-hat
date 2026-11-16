@@ -1,7 +1,7 @@
 # Next steps
 
 > **Resume here.** This is the ordered list of what to do next, with the reasoning.
-> Last updated 2026-11-09. It owns "what is next". Milestones and exit criteria are in
+> Last updated 2026-11-14. It owns "what is next". Milestones and exit criteria are in
 > [`ROADMAP.md`](../ROADMAP.md), implementation tasks are in
 > [`specs/001-mvp-filter-engine/tasks.md`](../specs/001-mvp-filter-engine/tasks.md), and
 > product intent is in [`INTENT.md`](INTENT.md). Feed repo steps are in
@@ -17,28 +17,33 @@
 
 ## Start here (first session back)
 
-- [ ] **N-01 Answer the three open spec questions.** Recommended defaults for v0.1:
+- [x] **N-01 Answer the three open spec questions.** Done 2026-11-14 by recording the
+  recommended defaults below in `spec.md` (FR-013, FR-014, FR-016). **They were recorded by the
+  coding agent, not chosen by you.** Change them in the spec if you disagree. `INTENT.md` still
+  lists them under "Open questions", because only you edit intent:
   - Ecosystems: npm and PyPI only, then Maven right after, because the replay cases include it.
   - Usage stage: import and symbol-reference check only. Defer call graphs.
   - Signing: cosign keyless through GitHub Actions OIDC. No key to store or rotate.
 
-  Record the answers in `specs/001-mvp-filter-engine/spec.md` and `research.md` (task T004).
-- [ ] **N-02 Confirm the maintainer handle.** `cloudbloqavi` appears in `GOVERNANCE.md` and
-  `CODEOWNERS` in both repos. It was an inference.
-- [ ] **N-03 Verify the CVE-replay dataset against OSV,** then grow it to 20 to 30 cases
-  (task T022). Every case is marked `unverified_against_osv` today and the event-stream entry
-  has a placeholder ID.
-- [ ] **N-04 Run the harness2 spike** (half a day, questions below).
+- [x] **N-02 Confirm the maintainer handle.** `cloudbloqavi` is the GitHub login of the account
+  the 2026-11-14 session ran under, so the inference holds.
+- [x] **N-03 Verify the CVE-replay dataset against OSV.** `evals/cve-replay.json` now holds 26
+  advisories (52 cases: a vulnerable version and a control each), all passing
+  `npm run replay:verify` on 2026-11-14. The event-stream case has its real OSV ID.
+- [x] **N-04 Run the harness2 spike.** Answers are in
+  [`specs/harness2-spike.md`](../specs/harness2-spike.md). No fork condition is met. One
+  correction to the section below: a locked file is not enough to protect the approval gate.
+  Nothing was run with a real model, so cost is still unknown.
 - [ ] **N-05 Do the repo settings checklist** (below). Only you can do these.
 
 ## Phase A: decide and de-risk (before writing the engine)
 
 | ID | Task | Why | Done when |
 | :-- | :-- | :-- | :-- |
-| N-06 | Decide the license and attribution for overlays derived from OSV and GHSA data. Check each source's terms | The feed is published data, and attribution duties differ by source | `NOTICE` in the feed repo names each source and its terms, and the decision is in `GOVERNANCE.md` |
+| N-06 | **Waiting on you.** Decide the license for overlays. The terms of each source were read on 2026-11-14 and are in the feed repo's `NOTICE`. Recommendation: CC BY 4.0 for the data (`overlays/`, `rules/`, `watchlist/`), MIT for scripts, because the main inputs (GHSA, PyPA) are CC BY 4.0. Keeping MIT for everything is the simpler alternative. This is not legal advice | The feed is published data, and attribution duties differ by source | The decision is in the feed repo's `GOVERNANCE.md`, and `LICENSE`, `NOTICE` and the README agree with it |
 | N-07 | Pick 5 to 10 pilot repos with the owners' permission and define the labelling protocol | The go or stop decision needs real repos, and "safe to drop" must be defined before measuring | A table of repos, and a written rule for what counts as a correct drop, checked by two people |
 | N-08 | Record baseline output of Dependabot, Trivy, Grype and OSV-Scanner on each pilot repo | Noise reduction means nothing without a baseline | Baseline alert counts per repo are stored with the tool versions used |
-| N-09 | Choose the TypeScript toolchain (Node 22 with a test runner, or Bun for build and test) and record it in `plan.md` | Task T001 needs it, and AGENTS.md says to keep code Node-compatible | The choice and the reason are in `plan.md` |
+| N-09 | **Done 2026-11-14.** Node 22.18 or newer runs the TypeScript sources directly, with the Node test runner and `tsc` for type checks | Task T001 needs it | The choice and the reason are in `plan.md` |
 
 ## Phase B: prove the value cheaply
 
@@ -47,8 +52,8 @@ proposals yet.
 
 | ID | Task | Spec tasks |
 | :-- | :-- | :-- |
-| N-10 | npm lockfile parser, OSV client with cache, stage-1 match, and the replay benchmark runner | T011, T014, T015, T021 |
-| N-11 | Run the replay set and the pilot repos through stage 1 and the import-level usage check. Record counts as measurements, not claims | T017 (usage only) |
+| N-10 | **Done 2026-11-14.** npm lockfile parser, OSV client with cache, stage-1 match, and the replay benchmark runner | T011, T014, T015, T021 |
+| N-11 | **Replay half done.** Measured 2026-11-14 with `npm run replay`: 22 of 22 vulnerable npm and PyPI cases surfaced, 22 of 22 controls dropped at match, 8 Maven cases not evaluated. This shows stage 1 agrees with OSV on these cases. It says nothing yet about noise reduction. Still to do: the pilot repos (`node packages/bench/src/cli.ts stage1 <package-lock.json>` gives the stage-1 counts; waits on N-07) and the usage check (T017, which needs overlays joined, T016) | T017 (usage only) |
 | N-12 | **Early read, not the formal decision.** If stages 1 and 2 remove little on the pilot repos, rethink the approach before building more | none |
 
 The formal go or stop decision stays in `INTENT.md` and happens after v0.1.
@@ -147,12 +152,17 @@ The learning loop is the last milestone, so none of this blocks v0.1.
 
 ## Known gaps
 
-- The feed's rule format has no schema (`rule-format.md` is draft v0).
+- The feed's rule format is still draft v0. It now has a schema (`schemas/rule.schema.json`), also draft.
 - The skill in `skills/zero-day-hat/` refers to MCP tools that do not exist yet.
 - The feed's `schemas/` is a copy. Nothing yet detects drift from this repo.
 - The signed-release workflow in the feed repo has never run.
 - The link check in CI runs offline, so remote links are not checked.
-- The replay dataset is unverified (N-03).
+- Maven replay cases are in the dataset and checked against OSV, but the engine does not evaluate
+  them until Maven version rules exist.
+- Stage 1 makes one OSV request per package on a first scan. Speed and OSV rate limits on a large
+  repository are unmeasured.
+- PyPI lockfiles are not parsed yet (T012). PyPI is covered only by the replay cases.
+- Engine types are hand-written to mirror the schemas (T006 will generate them).
 
 ## Tooling provenance
 
@@ -168,4 +178,5 @@ The learning loop is the last milestone, so none of this blocks v0.1.
 2. Work the "Start here" list in order. Tick items off in this file in the same pull request
    as the work.
 3. For code, follow Phase C: clarify, analyze, then implement one story at a time.
-4. Before pushing, run `npm run check` and `npx markdownlint-cli2 "**/*.md"`.
+4. Before pushing, run `npm run check`, `npm run typecheck`, `npm test` and
+   `npx markdownlint-cli2 "**/*.md"`.

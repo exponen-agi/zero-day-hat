@@ -73,8 +73,8 @@ Turn a vague ask into something verifiable, then loop until verified.
 
 ## 5. Stack and commands
 
-- Engine, MCP server, CLI, collector: TypeScript on Node 22 or newer (Bun allowed for
-  build and test; keep code Node-compatible).
+- Engine, MCP server, CLI, collector: TypeScript on Node 22.18 or newer, run directly by Node
+  with no build step. The reason is in `specs/001-mvp-filter-engine/plan.md`.
 - Feed pipeline and learning loop: Python 3.13 with `uv`.
 - Schemas: JSON Schema in `schemas/`. They are the contract between the two languages.
 
@@ -85,9 +85,14 @@ Turn a vague ask into something verifiable, then loop until verified.
 | Eval gate | `node scripts/check-evals.js evals --strict` |
 | Tracing name gate | `node scripts/check-semconv.js templates/tracing --strict` |
 | All gates | `npm run check` |
+| Install (once) | `npm ci` |
+| Type check | `npm run typecheck` |
+| Unit and contract tests | `npm test` |
+| Replay benchmark (calls OSV, cached) | `npm run replay` |
+| Check the replay dataset against OSV | `npm run replay:verify` |
 
-Engine and pipeline build and test commands arrive with their first packages. Add them here
-when they exist, not before.
+Pipeline commands arrive with the first Python package. Add them here when they exist, not
+before.
 
 ## 6. Layout
 

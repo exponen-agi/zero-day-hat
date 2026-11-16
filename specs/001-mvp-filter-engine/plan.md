@@ -13,13 +13,13 @@ replay benchmark measures whether the filter hides real cases. The LLM is option
 
 ## Technical Context
 
-**Language/Version**: TypeScript on Node 22+ (engine, MCP server, CLI). Python 3.13 with `uv` (feed pipeline, later in v0.1 scope only for the schema validator and a bundle builder).
+**Language/Version**: TypeScript on Node 22.18+ (engine, MCP server, CLI). Python 3.13 with `uv` (feed pipeline, later in v0.1 scope only for the schema validator and a bundle builder).
 
-**Primary Dependencies**: MCP TypeScript SDK, lockfile parsers, ecosystem version libraries, a JSON Schema validator. Choices NEEDS CLARIFICATION until evaluated (see [research.md](research.md)).
+**Primary Dependencies**: MCP TypeScript SDK (not yet chosen), `semver` and `@renovatebot/pep440` for version order, `ajv` for schema validation in tests. See [research.md](research.md).
 
 **Storage**: Files only. Verified feed bundle cache and OSV cache under a user cache directory.
 
-**Testing**: Test runner to be chosen (Node test runner or Bun, kept Node-compatible). Contract tests validate output against `schemas/`. Replay benchmark from `evals/`.
+**Testing**: The Node test runner (`node --test`) on TypeScript sources, with `tsc --noEmit` for type checks. Contract tests validate output against `schemas/`. Replay benchmark from `evals/`.
 
 **Target Platform**: Developer machines and CI on Linux, macOS and Windows.
 
@@ -79,13 +79,27 @@ schemas/  evals/  skills/zero-day-hat/
 **Structure Decision**: One TypeScript workspace with four packages so the engine is reused by the
 MCP server, CLI and benchmark without duplication.
 
+## Toolchain (N-09, decided 2026-11-14)
+
+Node runs the TypeScript sources directly: Node 22.18 and newer strip types without a flag, so
+there is no build step, no bundler and no extra test framework. `npm test` is `node --test`, and
+`npm run typecheck` is `tsc --noEmit`. Sources use only syntax that can be erased
+(`erasableSyntaxOnly`), and imports name the `.ts` file. Bun was the alternative. It was not
+chosen because the code must stay Node-compatible anyway and Node alone covers build and test.
+The cost: the minimum is Node 22.18, not 22.0. A compile step to JavaScript is added when the
+packages are first published.
+
 ## Design decisions
+
+- Stage 1 asks OSV for every advisory of a package, by name only, and matches versions locally.
+  A version outside the affected range becomes a dropped finding with the reason, as FR-004
+  requires, and the cache does not depend on the installed version.
 
 - Stage rules: unknown never drops (see [data-model.md](data-model.md)).
 - `bundle_sha256` construction: SHA-256 over the file entries sorted by path, each as
   `path NUL sha256 LF`. Fixed here so the pipeline and engine agree.
-- Verifier interface: `verify(bundle, signature) -> {ok, signer, reason}`. Implementations for
-  cosign keyless and a project key are both possible. Choice per FR-016.
+- Verifier interface: `verify(bundle, signature) -> {ok, signer, reason}`. The first
+  implementation is cosign keyless (FR-016). A project key stays possible behind the interface.
 - Cache key for LLM results: `advisory_id + overlay_updated + prompt_version`.
 
 ## Complexity Tracking

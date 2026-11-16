@@ -1,0 +1,188 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/exponen-agi/zero-day-hat/schemas/rule.schema.json",
+  "title": "Rule pack",
+  "description": "Draft v0. A pack of reviewed detection rules. One file per pack in the feed repo. A rule says how to recognise the condition an advisory describes. It never copies advisory text. Evidence is required.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "pack",
+    "rules",
+    "updated"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 0,
+      "description": "Schema version of this file. 0 while the format is a draft."
+    },
+    "pack": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+      "description": "Pack name, lowercase with hyphens."
+    },
+    "rules": {
+      "type": "array",
+      "minItems": 1,
+      "description": "The rules in this pack.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "title",
+          "advisories",
+          "applies_to",
+          "detection",
+          "evidence",
+          "provenance"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Rule ID, unique within the pack."
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "description": "One-line title."
+          },
+          "advisories": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "description": "Upstream advisory IDs the rule relates to."
+          },
+          "applies_to": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "ecosystem",
+              "package",
+              "versions"
+            ],
+            "description": "Scope of the rule.",
+            "properties": {
+              "ecosystem": {
+                "type": "string",
+                "minLength": 1,
+                "description": "OSV ecosystem string, for example npm or PyPI."
+              },
+              "package": {
+                "type": "string",
+                "minLength": 1,
+                "description": "Package name in that ecosystem."
+              },
+              "versions": {
+                "type": "string",
+                "minLength": 1,
+                "description": "Affected version range, copied from the upstream advisory."
+              }
+            }
+          },
+          "detection": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "kind",
+              "pattern"
+            ],
+            "description": "How to recognise the condition.",
+            "properties": {
+              "kind": {
+                "enum": [
+                  "import",
+                  "call",
+                  "config",
+                  "file",
+                  "runtime"
+                ]
+              },
+              "pattern": {
+                "type": "string",
+                "minLength": 1,
+                "description": "Match expression for that kind."
+              },
+              "note": {
+                "type": "string"
+              }
+            }
+          },
+          "evidence": {
+            "type": "array",
+            "minItems": 1,
+            "description": "Sources supporting the rule. A rule without evidence is rejected.",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "url",
+                "title",
+                "retrieved"
+              ],
+              "properties": {
+                "url": {
+                  "type": "string",
+                  "format": "uri"
+                },
+                "title": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "retrieved": {
+                  "type": "string",
+                  "format": "date"
+                }
+              }
+            }
+          },
+          "provenance": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "drafted_by",
+              "reviewed_by",
+              "reviewed_on"
+            ],
+            "properties": {
+              "drafted_by": {
+                "enum": [
+                  "llm",
+                  "human"
+                ]
+              },
+              "reviewed_by": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "description": "Reviewer handles."
+              },
+              "reviewed_on": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date",
+                "description": "Null until a person reviews."
+              }
+            }
+          }
+        }
+      }
+    },
+    "updated": {
+      "type": "string",
+      "format": "date"
+    },
+    "$comment": {
+      "type": "string",
+      "description": "Free-text note. Used to label example files."
+    }
+  }
+}
