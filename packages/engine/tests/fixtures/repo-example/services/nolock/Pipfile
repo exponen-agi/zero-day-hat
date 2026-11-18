@@ -1,0 +1,3 @@
+# Fake fixture: a manifest with no Pipfile.lock next to it.
+[packages]
+example-package = "*"

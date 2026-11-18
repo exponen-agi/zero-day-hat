@@ -1,0 +1,54 @@
+# Fake fixture in the shape of a poetry.lock. Package names start with example-.
+
+[[package]]
+name = "example-web"
+version = "3.0.2"
+description = "Example package"
+optional = false
+python-versions = ">=3.9"
+groups = ["main"]
+files = [
+    {file = "example_web-3.0.2.tar.gz", hash = "sha256:0000000000000000000000000000000000000000000000000000000000000000"},
+]
+
+[package.dependencies]
+example-util = ">=1.0"
+
+[[package]]
+name = "example-util"
+version = "1.4.0"
+description = "Example package, older lock format"
+category = "main"
+optional = false
+python-versions = ">=3.9"
+
+[[package]]
+name = "example-linter"
+version = "0.9.1"
+description = "Example dev tool"
+optional = false
+python-versions = ">=3.9"
+groups = ["dev"]
+files = []
+
+[[package]]
+name = "example-old-dev"
+version = "7.0.0"
+description = "Example dev tool, older lock format"
+category = "dev"
+optional = false
+python-versions = ">=3.9"
+
+[[package]]
+name = "example-shared"
+version = "1.0.0"
+description = "In both groups"
+optional = false
+python-versions = ">=3.9"
+groups = ["main", "dev"]
+files = []
+
+[metadata]
+lock-version = "2.1"
+python-versions = ">=3.9"
+content-hash = "0000000000000000000000000000000000000000000000000000000000000000"

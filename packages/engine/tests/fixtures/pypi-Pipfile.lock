@@ -1,0 +1,12 @@
+{
+  "_meta": { "hash": { "sha256": "0000000000000000000000000000000000000000000000000000000000000000" }, "pipfile-spec": 6, "sources": [] },
+  "default": {
+    "example-package": { "hashes": ["sha256:0000000000000000000000000000000000000000000000000000000000000000"], "index": "pypi", "version": "==1.2.3" },
+    "example-shared": { "version": "==1.0.0" },
+    "example-vcs": { "git": "https://example.invalid/example-vcs.git", "ref": "0000000" }
+  },
+  "develop": {
+    "example-dev-tool": { "version": "==3.1.0" },
+    "example-shared": { "version": "==1.0.0" }
+  }
+}

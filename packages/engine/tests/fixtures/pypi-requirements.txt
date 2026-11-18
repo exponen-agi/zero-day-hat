@@ -1,0 +1,14 @@
+# Fake fixture. Package names start with example- and are not real packages.
+--index-url https://example.invalid/simple
+-r pypi-other.txt
+-e ./example-local
+
+example-package==1.2.3
+Example_Mixed[extra1,extra2] == 2.0.0 ; python_version < "3.13"  # trailing comment
+example-hashed==4.5.6 \
+    --hash=sha256:0000000000000000000000000000000000000000000000000000000000000000 \
+    --hash=sha256:1111111111111111111111111111111111111111111111111111111111111111
+example-range>=1.0
+example-wildcard==1.*
+example-url @ https://example.invalid/example-url-1.0.tar.gz
+git+https://example.invalid/example-vcs.git@v1.0#egg=example-vcs
