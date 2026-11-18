@@ -19,15 +19,23 @@ Input:
 Output:
 
 ```json
-{ "feed": { "version": "string", "signature_verified": true, "age_hours": 0 },
+{ "feed": { "version": "string", "signature_verified": true, "age_hours": 0 } | null,
   "findings": ["finding.schema.json instance"],
   "summary": { "surfaced": 0, "watch": 0, "dropped": 0 },
   "warnings": ["string"] }
 ```
 
 Rules: never writes. Never sends source code anywhere. Provide exactly one of `path` or
-`fingerprint`, or neither to use the default path. Errors: `FEED_UNVERIFIED`, `NO_SUPPORTED_ECOSYSTEM`,
-`LOCKFILE_INVALID`.
+`fingerprint`, or neither to use the default path.
+
+- No verified feed: `scan` runs the match stage only, returns `feed: null` and a warning. This is
+  not an error; `feed_status` reports why verification failed.
+- A malformed lockfile is a warning that names the file. The other lockfiles are still scanned.
+- No supported ecosystem: empty `findings` and a warning, not a clean bill of health.
+- An OSV answer served from a stale cache entry produces a warning.
+- Finding IDs include the lockfile location, so the same package at two locations gives two IDs.
+
+Errors: `LOCKFILE_INVALID`, only when no lockfile could be read at all.
 
 ## explain_finding
 
@@ -52,7 +60,8 @@ Output:
 ```
 
 Rules: dry run only. Must leave the working tree byte-identical. Must not contact a Git host.
-Errors: `FINDING_NOT_FOUND`, `NO_FIX_KNOWN` (returns mitigations if any).
+When no fix is known, the answer is `kind: none` with `mitigations`, not an error.
+Errors: `FINDING_NOT_FOUND`.
 
 ## feed_status
 

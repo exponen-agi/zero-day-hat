@@ -14,7 +14,7 @@
 ## Phase 1: Setup
 
 - [x] T001 Create workspace and packages per plan in `packages/` and `package.json`
-- [ ] T002 [P] Add CI jobs for existing gates (skills, evals, doc coherence, schema validation)
+- [x] T002 [P] Add CI jobs for existing gates (skills, evals, doc coherence, schema validation)
 - [ ] T003 [P] Add schema validation helper and fixtures with fake IDs in `packages/engine/tests/fixtures/`
 
 ## Phase 2: Foundational
@@ -59,11 +59,15 @@ done, see research.md. `packages/engine/src/scan.ts` is stage 1 only and is not 
 **Goal**: Only verified feeds influence results.
 
 - [ ] T023 [P] [US2] Tests with good, tampered and unsigned bundle fixtures in `packages/engine/tests/unit/verify.test.ts`
-- [ ] T024 [US2] Verifier interface and first implementation in `packages/engine/src/feed/verify.ts` (after FR-016 decision)
+- [ ] T024 [US2] Verifier interface and first implementation in `packages/engine/src/feed/verify.ts`
 - [ ] T025 [US2] Bundle loader with last-good fallback in `packages/engine/src/feed/load.ts`
 - [ ] T026 [US2] `feed_status` in engine and CLI
-- [ ] T027 [P] [US2] Bundle builder and manifest validation in `pipeline/` (Python)
+- [ ] T027 [P] [US2] Contract test: a manifest built by the feed repo's `scripts/build_bundle.py` validates against `schemas/bundle-manifest.schema.json` and passes `checkBundle`
 - [ ] T028 [US2] Staleness warning in scan output
+- [ ] T040 [US2] Feed download from GitHub release assets, with an offline copy-in path for air-gapped sites. Test first
+- [ ] T041 [US2] Overlay validation against `schemas/overlay.schema.json` at load; invalid overlays are refused and logged. Test first
+- [ ] T043 [US2] Refuse a feed older than the last verified one (rollback protection). Test first
+- [ ] T044 [US2] Decide and add the Sigstore verification dependency (options in research.md). Test first
 
 ## Phase 5: User Story 3 - Explain and propose fix (P2)
 
@@ -71,6 +75,7 @@ done, see research.md. `packages/engine/src/scan.ts` is stage 1 only and is not 
 - [ ] T030 [P] [US3] `explain_finding` in `packages/engine/src/explain.ts`
 - [ ] T031 [US3] `propose_fix` for dependency bumps in `packages/engine/src/fix/propose.ts`
 - [ ] T032 [US3] Optional LLM triage of survivors with cache in `packages/engine/src/llm/` (works when disabled)
+- [ ] T039 [US3] CLI commands for `explain_finding` and `propose_fix` in `packages/cli/`. Test first
 
 ## Phase 6: User Story 4 - MCP server and skill (P3)
 
@@ -82,6 +87,7 @@ done, see research.md. `packages/engine/src/scan.ts` is stage 1 only and is not 
 ## Phase 7: Polish and validation
 
 - [ ] T037 [P] Update `AGENTS.md` build and test commands, `CHANGELOG.md`
+- [ ] T042 Define the real-repo drop-rate dataset format for FR-011 in `evals/`. Test first
 - [ ] T038 Run the quickstart validation and 5 to 10 real-repo labelling run, record the go or stop decision against INTENT.md criteria
 
 ## Dependencies and Order

@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/exponen-agi/zero-day-hat/schemas/bundle-manifest.schema.json",
   "title": "Bundle manifest",
-  "description": "Manifest of a feed release bundle. Built by CI and attached to a signed release. Never committed. The engine verifies the signature, then each file hash, before use.",
+  "description": "Manifest of a feed release bundle. Built by CI and attached to a signed release. Never committed. The release signs this manifest. The engine verifies its signature, then the bundle hash, then each file hash, before use.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -86,8 +86,10 @@
             "enum": [
               "hot",
               "warm",
-              "cold"
-            ]
+              "cold",
+              null
+            ],
+            "description": "Tier of an overlay file. Null for files that are not overlays (rules/, watchlist/)."
           }
         }
       }
@@ -122,7 +124,7 @@
     "bundle_sha256": {
       "type": "string",
       "pattern": "^[0-9a-f]{64}$",
-      "description": "Hash over the ordered file hashes. Exact construction is defined in the plan."
+      "description": "SHA-256 of the released tar.gz bytes, as the feed's scripts/build_bundle.py writes it. The engine checks it after verifying the manifest signature."
     },
     "$comment": {
       "type": "string",

@@ -6,7 +6,7 @@ Pre-alpha design. These are risks we expect and the mitigations we plan. None is
 
 A malicious or mistaken overlay could hide a real vulnerability (a false drop) or inject bad guidance.
 
-Planned mitigations: signed releases verified before use, manifest checksums, human review of every feed PR, an evidence link required on every overlay, and a dropped log so a wrong drop can be found. Signing method (cosign keyless or a project key) is an open question in [../intent/INTENT.md](../intent/INTENT.md#open-questions).
+Planned mitigations: signed releases verified before use, manifest checksums, human review of every feed PR, an evidence link required on every overlay, and a dropped log so a wrong drop can be found. Signing method (cosign keyless or a project key) is an open question in [../intent/INTENT.md](../intent/INTENT.md#open-questions). The v0.1 default is cosign keyless (FR-016), and what is signed and verified is in the plan's [Design decisions](../specs/001-mvp-filter-engine/plan.md#design-decisions).
 
 ## Prompt injection via advisory text
 

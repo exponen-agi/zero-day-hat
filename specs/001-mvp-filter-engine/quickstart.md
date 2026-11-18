@@ -1,12 +1,15 @@
 # Quickstart: MVP Filter Engine
 
-Status: pre-alpha, design stage. None of these commands exist yet. This describes the intended
-check once the P1 stories are built. Do not run them today.
+Status: pre-alpha. The stage-1 slice exists, and so do `npm test`, `npm run typecheck`,
+`npm run replay` and `npm run replay:verify`. What each does is in the commands table of
+[AGENTS.md](../../AGENTS.md#5-stack-and-commands).
+
+A `zdh` CLI is being added, with `zdh scan [path]` and `zdh feed-status`. Its output is not
+described here until it exists. The full validation below needs the P1 stories.
 
 ## Planned validation
 
-1. Fingerprint and scan a fixture repo:
-   `zdh scan --path fixtures/example-repo --json` (planned CLI name, to be confirmed in the plan).
+1. Fingerprint and scan a fixture repo: `zdh scan <fixture repo>`.
 2. Confirm output validates against `schemas/finding.schema.json`.
 3. Confirm every dropped finding has a reason.
 4. Load a good, a tampered and an unsigned bundle fixture. Confirm `feed_status` and refusal behaviour.
