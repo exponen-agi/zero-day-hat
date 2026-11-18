@@ -1,15 +1,33 @@
-import type { Finding, OsvRecord, Stage, Subject } from "./types.ts";
+import { decideDisposition } from "./disposition.ts";
+import type { Finding, OsvRecord, Overlay, Stage, Subject } from "./types.ts";
 
 const NO_OVERLAY: Stage = { status: "skipped", reason: "no overlay for this advisory" };
 
+/** What the overlay-driven stages found for one finding. Omit it when no overlay was looked up. */
+export interface OverlayStages {
+  /** False when no overlay was joined, for example none exists or two claimed the advisory. */
+  used: boolean;
+  usage: Stage;
+  exposure: Stage;
+  exploit_status?: Overlay["exploit_status"];
+  feed_version?: string;
+}
+
 /**
- * Builds the finding record for one advisory and one subject after stage 1. Overlay-driven
- * stages (usage, exposure) arrive with T016 to T019; until then they are recorded as skipped.
- * Every stage must say why: a drop without a reason is refused (constitution IV).
+ * Builds the finding record for one advisory and one subject. Without `joined`, usage and
+ * exposure are recorded as skipped. The disposition comes from disposition.ts.
+ * Every stage must say why: a stage without a reason is refused (constitution IV).
  */
-export function makeFinding(advisory: OsvRecord, subject: Subject, match: Stage, now = new Date()): Finding {
+export function makeFinding(
+  advisory: OsvRecord,
+  subject: Subject,
+  match: Stage,
+  now = new Date(),
+  joined?: OverlayStages,
+): Finding {
   if (!match.reason) throw new Error(`match stage for ${advisory.id} has no reason`);
-  const dropped = match.status === "drop";
+  const stages = { match, usage: joined?.usage ?? { ...NO_OVERLAY }, exposure: joined?.exposure ?? { ...NO_OVERLAY } };
+  const used = joined?.used ?? false;
   return {
     schema_version: 1,
     id: `${advisory.id}:${subject.ecosystem}:${subject.name}@${subject.version}`,
@@ -20,14 +38,9 @@ export function makeFinding(advisory: OsvRecord, subject: Subject, match: Stage,
       source: "OSV",
     },
     subject,
-    stages: { match, usage: { ...NO_OVERLAY }, exposure: { ...NO_OVERLAY } },
-    disposition: dropped ? "dropped" : "surfaced",
-    reason: dropped
-      ? `dropped at match: ${match.reason}`
-      : match.status === "unknown"
-        ? `surfaced because unknown never drops: ${match.reason}`
-        : `surfaced: ${match.reason}; no overlay, so usage and exposure were not checked`,
-    overlay: { used: false },
+    stages,
+    ...decideDisposition(stages, { overlay_used: used, exploit_status: joined?.exploit_status }),
+    overlay: used && joined?.feed_version ? { used, feed_version: joined.feed_version } : { used },
     proposed_fix: null,
     created: now.toISOString(),
   };
