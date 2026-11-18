@@ -62,12 +62,13 @@ The formal go or stop decision stays in `INTENT.md` and happens after v0.1.
 
 Work in this order. Each step is one fresh session or subagent, and one small PR.
 
-1. **Done 2026-11-18.** A clarify and analyze pass ran as a read-only review. Its fixes are in
-   the spec, plan, data model and contract.
-2. Setup and foundational tasks: T001 to T007. **Done except T005 (MCP SDK) and T006
-   (generated types).**
-3. User story 1, scan and filter: T008 to T022. **Done 2026-11-18.** `zdh scan` works.
-4. User story 2, feed trust: T023 to T028. **Done except T024 and T027.** Signature checking
+1. ~~`/speckit-clarify` and `/speckit-analyze` on the spec.~~ Done 2026-11-18: a read-only
+   review whose fixes are in the spec, plan, data model and contract.
+2. ~~Setup and foundational tasks: T001 to T004, T007.~~ Still open: T005 (MCP SDK) and T006
+   (generated types).
+3. ~~User story 1, scan and filter: T008 to T022.~~ Done 2026-11-18. `zdh scan` works.
+4. User story 2, feed trust: ~~T023, T025, T026, T028~~ done 2026-11-18. Still open: T024 and
+   T027. Signature checking
    waits on **your choice of Sigstore library (T044)**: `@sigstore/verify` with a pinned trust
    root (about 4 packages, works offline, recommended) or `sigstore` (about 43 packages, fetches
    its trust root from a new host). Either raises the Node minimum to 22.22.2.
