@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "feed_version": "0.0.0",
+  "generated_at": "2026-11-07T00:00:00Z",
+  "min_engine_version": "0.0.0",
+  "tiers": {
+    "hot": 0,
+    "warm": 0,
+    "cold": 0
+  },
+  "files": [
+    {
+      "path": "../evil.yml",
+      "sha256": "4218a08c33f9fac4daec0a00a34fcc0b7e84bbd69e1ccaaf740050be15e43bae",
+      "bytes": 11,
+      "tier": null
+    }
+  ],
+  "sources": [],
+  "bundle_sha256": "71b0fec99e07798f153e210a9d901074b5ce971e64ca71de85ba151aa5bc6f4b"
+}
