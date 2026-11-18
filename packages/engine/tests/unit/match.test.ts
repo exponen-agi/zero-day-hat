@@ -55,3 +55,35 @@ test("a package the advisory does not list is dropped with a reason", () => {
   assert.equal(r.status, "drop");
   assert.match(r.reason, /example-other/);
 });
+
+const listed = (ecosystem: string, name: string, versions: string[], extra: Partial<OsvRecord> = {}): OsvRecord => ({
+  id: "EXAMPLE-0002",
+  affected: [{ package: { ecosystem, name }, versions }],
+  ...extra,
+});
+
+test("a listed affected version is compared with the ecosystem's rules, not as a string", () => {
+  // PEP 440: 1.0 and 1.0.0 are the same version.
+  const r = matchAdvisory({ ecosystem: "PyPI", name: "example-py-package", version: "1.0.0" }, listed("PyPI", "Example_Py.Package", ["1.0"]));
+  assert.equal(r.status, "pass", r.reason);
+  assert.equal(matchAdvisory({ ecosystem: "npm", name: "example-package", version: "1.2.3" }, listed("npm", "example-package", ["1.2.3"])).status, "pass");
+});
+
+test("a listed version list that cannot be compared is unknown, never a drop", () => {
+  const r = matchAdvisory({ ecosystem: "npm", name: "example-package", version: "not-a-version" }, listed("npm", "example-package", ["1.2.3"]));
+  assert.equal(r.status, "unknown", r.reason);
+});
+
+test("no ranges and not in the list: dropped, and the reason says so", () => {
+  const r = matchAdvisory({ ecosystem: "npm", name: "example-package", version: "1.2.4" }, listed("npm", "example-package", ["1.2.3"]));
+  assert.equal(r.status, "drop");
+  assert.match(r.reason, /not in the listed affected versions/);
+  assert.doesNotMatch(r.reason, /outside every affected range/);
+});
+
+test("a withdrawn advisory is dropped at match with the date", () => {
+  const advisory = listed("npm", "example-package", ["1.2.3"], { withdrawn: "2026-11-01T00:00:00Z" });
+  const r = matchAdvisory({ ecosystem: "npm", name: "example-package", version: "1.2.3" }, advisory);
+  assert.equal(r.status, "drop");
+  assert.match(r.reason, /withdrawn upstream on 2026-11-01T00:00:00Z/);
+});

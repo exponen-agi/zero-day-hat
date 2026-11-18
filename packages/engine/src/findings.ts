@@ -1,4 +1,4 @@
-import { decideDisposition } from "./disposition.ts";
+import { decideDisposition, withoutUnreviewedDrops } from "./disposition.ts";
 import type { Finding, OsvRecord, Overlay, Stage, Subject } from "./types.ts";
 
 const NO_OVERLAY: Stage = { status: "skipped", reason: "no overlay for this advisory" };
@@ -7,6 +7,10 @@ const NO_OVERLAY: Stage = { status: "skipped", reason: "no overlay for this advi
 export interface OverlayStages {
   /** False when no overlay was joined, for example none exists or two claimed the advisory. */
   used: boolean;
+  /** True only when the overlay names a reviewer and a review date (isReviewed). Unreviewed overlays cannot drop. */
+  reviewed: boolean;
+  /** For reasons. */
+  overlay_id?: string;
   usage: Stage;
   exposure: Stage;
   exploit_status?: Overlay["exploit_status"];
@@ -26,11 +30,17 @@ export function makeFinding(
   joined?: OverlayStages,
 ): Finding {
   if (!match.reason) throw new Error(`match stage for ${advisory.id} has no reason`);
-  const stages = { match, usage: joined?.usage ?? { ...NO_OVERLAY }, exposure: joined?.exposure ?? { ...NO_OVERLAY } };
+  const reviewed = (stage: Stage) => (joined ? withoutUnreviewedDrops(stage, joined.reviewed, joined.overlay_id) : stage);
+  const stages = {
+    match,
+    usage: reviewed(joined?.usage ?? { ...NO_OVERLAY }),
+    exposure: reviewed(joined?.exposure ?? { ...NO_OVERLAY }),
+  };
   const used = joined?.used ?? false;
   return {
     schema_version: 1,
-    id: `${advisory.id}:${subject.ecosystem}:${subject.name}@${subject.version}`,
+    // The location keeps two lockfiles that pin the same package version apart.
+    id: `${advisory.id}:${subject.ecosystem}:${subject.name}@${subject.version}${subject.location ? `:${subject.location}` : ""}`,
     advisory: {
       id: advisory.id,
       aliases: advisory.aliases ?? [],

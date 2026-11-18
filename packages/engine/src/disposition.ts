@@ -1,4 +1,4 @@
-import type { Finding, Overlay } from "./types.ts";
+import type { Finding, Overlay, Stage } from "./types.ts";
 
 type Stages = Finding["stages"];
 
@@ -15,13 +15,30 @@ export interface Disposition {
 
 const ORDER = ["match", "usage", "exposure"] as const;
 
+/** A person has reviewed the overlay: someone is named and a date is recorded. */
+export const isReviewed = (overlay: Pick<Overlay, "provenance">): boolean =>
+  (overlay.provenance?.reviewed_by?.length ?? 0) > 0 && typeof overlay.provenance?.reviewed_on === "string";
+
 /**
- * The `watch` row of data-model.md, which says "rule to be fixed in the plan". This is the
- * narrowest reading and the only place to change it. It is checked after drops, so it never
- * hides a drop reason, and it needs an overlay because exploit_status comes from one.
+ * An overlay no person has reviewed (an LLM draft, for example) may add information and let a
+ * stage pass, but it may not hide a finding. A drop it caused is recorded as unknown, with the
+ * original reason kept. This is the only place the rule lives.
  */
+export function withoutUnreviewedDrops(stage: Stage, reviewed: boolean, overlayId = "used here"): Stage {
+  if (reviewed || stage.status !== "drop") return stage;
+  return { status: "unknown", reason: `overlay ${overlayId} is unreviewed, so its drop is not honoured (${stage.reason})` };
+}
+
+/**
+ * `watch` is not emitted in v0.1. The rule below is the narrowest reading of the `watch` row
+ * of data-model.md and is kept so it can be switched back on here, in one place. It is off
+ * because exploit_status ages with the feed (an exploit published after the overlay was
+ * written would leave a real finding on watch), and the replay runner counts anything but
+ * surfaced as a miss.
+ */
+const WATCH_ENABLED = false;
 const isWatch = (stages: Stages, facts: DispositionFacts) =>
-  facts.overlay_used === true && facts.exploit_status === "none_known" && stages.exposure.status === "unknown";
+  WATCH_ENABLED && facts.overlay_used === true && facts.exploit_status === "none_known" && stages.exposure.status === "unknown";
 
 /** The table in data-model.md, "Stage flow and disposition". Unknown never drops. */
 export function decideDisposition(stages: Stages, facts: DispositionFacts = {}): Disposition {

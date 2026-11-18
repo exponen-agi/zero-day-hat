@@ -14,9 +14,10 @@ export interface PypiLockfile {
 }
 
 // None of these files says which packages the project declared itself (that is in the
-// manifest, which is not read), and the schema has no "unknown". true is the value that
-// cannot cause a finding to be ranked down as "only transitive" by mistake.
-const DIRECT_UNKNOWN = true;
+// manifest, which is not read), and the schema has no "unknown". false is the safe value: the
+// usage stage may drop a direct dependency that the repo never imports, so calling a
+// transitive package direct could hide a real finding. false only ever keeps a finding.
+const DIRECT_UNKNOWN = false;
 
 /**
  * Reads a pinned Python lockfile and lists every package version in it. The format is chosen

@@ -1,8 +1,7 @@
 #!/usr/bin/env node
 import { readFileSync } from "node:fs";
-import { homedir } from "node:os";
 import { basename, join } from "node:path";
-import { createOsvClient, parseNpmLockfile, scanDependencies } from "@zero-day-hat/engine";
+import { cacheDir, createOsvClient, parseNpmLockfile, scan } from "@zero-day-hat/engine";
 import { osvQueryApi, runReplay, verifyAgainstOsv, type ReplayCase } from "./replay.ts";
 
 const USAGE = `Usage:
@@ -11,7 +10,8 @@ const USAGE = `Usage:
   stage1 <package-lock.json> [--offline] [--json]
                                                stage-1 counts for one npm lockfile
 
-OSV responses are cached under $ZDH_CACHE_DIR (default ~/.cache/zero-day-hat/osv).`;
+OSV responses are cached under <cache>/osv, where <cache> is $ZDH_CACHE_DIR or the OS cache
+directory plus zero-day-hat (on Linux ~/.cache/zero-day-hat).`;
 
 const [command, file, ...flags] = process.argv.slice(2);
 if (!command || !file || !["replay", "verify", "stage1"].includes(command)) {
@@ -20,7 +20,7 @@ if (!command || !file || !["replay", "verify", "stage1"].includes(command)) {
 }
 const json = flags.includes("--json");
 const osv = createOsvClient({
-  cacheDir: process.env.ZDH_CACHE_DIR ?? join(homedir(), ".cache", "zero-day-hat", "osv"),
+  cacheDir: join(cacheDir(), "osv"),
   offline: flags.includes("--offline"),
 });
 const loadCases = () => {
@@ -56,7 +56,8 @@ if (command === "replay") {
 
 // stage1: measurements for one lockfile. Counts only; this is not the scan command (T020).
 const deps = parseNpmLockfile(readFileSync(file, "utf8"), basename(file));
-const findings = await scanDependencies(deps, osv);
+const fingerprint = { schema_version: 1 as const, generated_at: new Date().toISOString(), repo: { name: basename(file) }, ecosystems: ["npm"], dependencies: deps };
+const { findings } = await scan({ fingerprint, osv });
 const count = (d: string) => findings.filter((f) => f.disposition === d).length;
 const summary = {
   lockfile: file,

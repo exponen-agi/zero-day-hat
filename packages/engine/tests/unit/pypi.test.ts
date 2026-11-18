@@ -1,14 +1,17 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { parsePypiLockfile } from "../../src/fingerprint/pypi.ts";
+import { checkUsage, readRepo } from "../../src/stages/usage.ts";
+import type { Overlay } from "../../src/types.ts";
 
 const fixture = (name: string) => readFileSync(new URL(`../fixtures/${name}`, import.meta.url), "utf8");
 const dep = (name: string, version: string, scope: "prod" | "dev", source_file: string) => ({
   ecosystem: "PyPI",
   name,
   version,
-  direct: true,
+  direct: false,
   scope,
   source_file,
 });
@@ -103,4 +106,26 @@ test("rejects malformed files with an error that names the file", () => {
 
 test("refuses a file name it does not know instead of guessing the format", () => {
   assert.throws(() => parsePypiLockfile("example-a==1.0\n", "pdm.lock"), /pdm\.lock.*not a supported/);
+});
+
+test("a PyPI dependency from a lockfile can never get usage status drop", () => {
+  // No supported Python format says what the project itself declared, so every PyPI
+  // dependency is treated as possibly transitive, and the usage stage must not drop it.
+  const example = JSON.parse(readFileSync(new URL("../../../../schemas/examples/overlay.example.json", import.meta.url), "utf8")) as Overlay;
+  const overlay: Overlay = {
+    ...example,
+    packages: [{ ecosystem: "PyPI", name: "example-package" }],
+    affected_symbols: [{ package: "example-package", symbol: "example_package.parser", kind: "module" }],
+  };
+  // The fixture repo imports nothing, so only `direct` stands between this and a drop.
+  const repo = readRepo(fileURLToPath(new URL("../fixtures/repo-example", import.meta.url)));
+  for (const name of ["pypi-requirements.txt", "pypi-poetry.lock", "pypi-uv.lock", "pypi-Pipfile.lock"]) {
+    const source = name.replace(/^pypi-/, "");
+    for (const dep of parsePypiLockfile(fixture(name), source).dependencies) {
+      assert.equal(dep.direct, false, `${name} ${dep.name}`);
+      const subject = { ecosystem: "PyPI", name: dep.name };
+      const r = checkUsage({ overlay: { ...overlay, affected_symbols: [{ package: dep.name, symbol: "example_package.parser", kind: "module" }] }, subject, dependency: { ...dep, required_by_others: false }, repo });
+      assert.notEqual(r.status, "drop", `${name} ${dep.name}: ${r.reason}`);
+    }
+  }
 });

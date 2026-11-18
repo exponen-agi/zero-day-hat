@@ -64,6 +64,7 @@ test("findings built from any combination validate against the schema and keep e
   for (const c of combinations()) {
     const f = makeFinding(advisory, subject, c.stages.match, new Date("2026-11-07T00:00:00Z"), {
       used: c.used,
+      reviewed: true,
       usage: c.stages.usage,
       exposure: c.stages.exposure,
       exploit_status: c.exploit_status,
@@ -76,11 +77,28 @@ test("findings built from any combination validate against the schema and keep e
   }
 });
 
+test("with an unreviewed overlay, only match can drop, and every stage still has a reason", () => {
+  for (const c of combinations()) {
+    const f = makeFinding(advisory, subject, c.stages.match, new Date("2026-11-07T00:00:00Z"), {
+      used: c.used,
+      reviewed: false,
+      usage: c.stages.usage,
+      exposure: c.stages.exposure,
+      exploit_status: c.exploit_status,
+    });
+    assert.equal(validate(f), true, JSON.stringify(validate.errors));
+    assert.equal(f.disposition === "dropped", c.stages.match.status === "drop", JSON.stringify(c));
+    assert.notEqual(f.stages.usage.status, "drop");
+    assert.notEqual(f.stages.exposure.status, "drop");
+  }
+});
+
 test("a finding cannot be built from an overlay stage without a reason", () => {
   assert.throws(
     () =>
       makeFinding(advisory, subject, stage("match", "pass"), new Date(), {
         used: true,
+        reviewed: true,
         usage: { status: "drop", reason: "" },
         exposure: stage("exposure", "unknown"),
       }),

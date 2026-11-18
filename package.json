@@ -18,7 +18,8 @@
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "node --test \"packages/*/tests/**/*.test.ts\"",
     "replay": "node packages/bench/src/cli.ts replay evals/cve-replay.json",
-    "replay:verify": "node packages/bench/src/cli.ts verify evals/cve-replay.json"
+    "replay:verify": "node packages/bench/src/cli.ts verify evals/cve-replay.json",
+    "zdh": "node packages/cli/src/cli.ts"
   },
   "workspaces": [
     "packages/*"
@@ -26,8 +27,6 @@
   "devDependencies": {
     "@types/node": "^22.20.5",
     "@types/semver": "^7.8.0",
-    "ajv": "^8.20.0",
-    "ajv-formats": "^3.0.1",
     "typescript": "^7.0.2"
   }
 }
