@@ -1,7 +1,7 @@
 # Next steps
 
 > **Resume here.** This is the ordered list of what to do next, with the reasoning.
-> Last updated 2026-11-14. It owns "what is next". Milestones and exit criteria are in
+> Last updated 2026-11-18. It owns "what is next". Milestones and exit criteria are in
 > [`ROADMAP.md`](../ROADMAP.md), implementation tasks are in
 > [`specs/001-mvp-filter-engine/tasks.md`](../specs/001-mvp-filter-engine/tasks.md), and
 > product intent is in [`INTENT.md`](INTENT.md). Feed repo steps are in
@@ -62,10 +62,15 @@ The formal go or stop decision stays in `INTENT.md` and happens after v0.1.
 
 Work in this order. Each step is one fresh session or subagent, and one small PR.
 
-1. `/speckit-clarify` on the spec, then `/speckit-analyze` for cross-artifact consistency.
-2. Setup and foundational tasks: T001 to T007.
-3. User story 1, scan and filter: T008 to T022. Tests first, as the constitution requires.
-4. User story 2, feed trust: T023 to T028. This needs the signing answer from N-01.
+1. **Done 2026-11-18.** A clarify and analyze pass ran as a read-only review. Its fixes are in
+   the spec, plan, data model and contract.
+2. Setup and foundational tasks: T001 to T007. **Done except T005 (MCP SDK) and T006
+   (generated types).**
+3. User story 1, scan and filter: T008 to T022. **Done 2026-11-18.** `zdh scan` works.
+4. User story 2, feed trust: T023 to T028. **Done except T024 and T027.** Signature checking
+   waits on **your choice of Sigstore library (T044)**: `@sigstore/verify` with a pinned trust
+   root (about 4 packages, works offline, recommended) or `sigstore` (about 43 packages, fetches
+   its trust root from a new host). Either raises the Node minimum to 22.22.2.
 5. User story 4, MCP server and skill: T033 to T036. Do this before user story 3 because the
    server is what users touch. The spec's priority order allows it, and `explain_finding`
    can follow.
@@ -89,7 +94,7 @@ Tracked in the feed repo's `intent/NEXT.md`. The order across both repos:
 | 1 | this repo | N-01 signing decision |
 | 2 | this repo | Rule schema (the feed has a draft rule format and no schema yet) |
 | 3 | feed repo | First release dry run, then verify the signature as documented |
-| 4 | this repo | `pipeline/` that opens overlay PRs on the feed repo (T027 covers the bundle builder) |
+| 4 | this repo | `pipeline/` that opens overlay PRs on the feed repo (the bundle builder already exists in the feed repo) |
 | 5 | feed repo | First 5 to 10 hand-checked overlays |
 
 ## Later
@@ -161,7 +166,13 @@ The learning loop is the last milestone, so none of this blocks v0.1.
   them until Maven version rules exist.
 - Stage 1 makes one OSV request per package on a first scan. Speed and OSV rate limits on a large
   repository are unmeasured.
-- PyPI lockfiles are not parsed yet (T012). PyPI is covered only by the replay cases.
+- **Decision needed: OSV lookups and the constitution.** Principle II allows only the feed
+  download and LLM calls, but the engine sends package names (never versions or paths) to
+  api.osv.dev. Either amend principle II to allow it, or find another advisory source.
+- In a real scan only the match stage drops today. Usage needs to know whether another package
+  requires a dependency, which the fingerprint does not record yet, and exposure never drops.
+- Scanning a repository also scans its test fixtures, so fake package names reach OSV.
+- `include_dropped` from the MCP contract is not implemented: dropped findings are always returned.
 - Engine types are hand-written to mirror the schemas (T006 will generate them).
 
 ## Tooling provenance

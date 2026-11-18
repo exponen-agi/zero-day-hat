@@ -1,0 +1,3 @@
+# Fake fixture. Package names start with example-.
+example-package==1.2.3
+example-range>=1.0

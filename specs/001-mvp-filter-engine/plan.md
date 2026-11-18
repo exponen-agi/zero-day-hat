@@ -13,9 +13,9 @@ replay benchmark measures whether the filter hides real cases. The LLM is option
 
 ## Technical Context
 
-**Language/Version**: TypeScript on Node 22.18+ (engine, MCP server, CLI). Python 3.13 with `uv` (feed pipeline, later in v0.1 scope only for the schema validator and a bundle builder).
+**Language/Version**: TypeScript on Node 22.18+ (engine, MCP server, CLI). Python 3.13 with `uv` (feed pipeline, later in v0.1 scope only for the schema validator). The bundle builder already exists in the feed repo (`scripts/build_bundle.py`).
 
-**Primary Dependencies**: MCP TypeScript SDK (not yet chosen), `semver` and `@renovatebot/pep440` for version order, `ajv` for schema validation in tests. See [research.md](research.md).
+**Primary Dependencies**: MCP TypeScript SDK (not yet chosen), `semver` and `@renovatebot/pep440` for version order, `yaml` to read overlays (they ship as YAML; parsed with the YAML 1.2 core schema so dates stay strings), and `ajv` with `ajv-formats` at runtime to validate overlays at load and in tests. No Sigstore library yet: the verifier takes the Sigstore call injected, and the choice is open in [research.md](research.md).
 
 **Storage**: Files only. Verified feed bundle cache and OSV cache under a user cache directory.
 
@@ -38,10 +38,10 @@ Against [.specify/memory/constitution.md](../../.specify/memory/constitution.md)
 | Principle | Status | Note |
 | :-- | :-- | :-- |
 | I Relevance over coverage | Pass | Overlays only, no advisory copies |
-| II Local first | Pass | Egress limited to feed, OSV, structured LLM calls. Test T-egress blocks others |
+| II Local first | Pass | Egress limited to feed, OSV, structured LLM calls. Test T010 blocks others |
 | III Person approves every fix | Pass | `propose_fix` is read-only. `apply_fix` deferred to v0.3 |
 | IV Never silently hide | Pass | Dropped findings are first-class records |
-| V Signed knowledge | Pass | Verifier gates every load. Signing choice open |
+| V Signed knowledge | Pass | Verifier gates every load. cosign keyless (FR-016) |
 | VI Passive before active | Pass | No active probing in scope |
 | VII Tokens last | Pass | LLM optional, survivors only, cached |
 | VIII Verification | Pass | Contract tests, replay benchmark, gates in CI |
@@ -72,7 +72,7 @@ packages/
 ├── mcp-server/    # tool registration over engine
 ├── cli/           # same commands as MCP tools
 └── bench/         # replay runner over evals/
-pipeline/          # Python: bundle builder, schema validation (minimal in v0.1)
+pipeline/          # Python: schema validation (minimal in v0.1)
 schemas/  evals/  skills/zero-day-hat/
 ```
 
@@ -96,8 +96,26 @@ packages are first published.
   requires, and the cache does not depend on the installed version.
 
 - Stage rules: unknown never drops (see [data-model.md](data-model.md)).
-- `bundle_sha256` construction: SHA-256 over the file entries sorted by path, each as
-  `path NUL sha256 LF`. Fixed here so the pipeline and engine agree.
+- Usage stage rules (FR-014, spec US1 scenario 3):
+  - Import and symbol-reference checks over the repo's own files only. Nothing is executed and
+    nothing is sent off the machine.
+  - Transitive dependencies are always `unknown`. PyPI dependencies are treated as transitive
+    (`direct: false`) because no supported Python lockfile states what the project declared.
+  - `drop` only when all of these hold: the dependency is direct, no other installed package
+    requires it, the overlay is reviewed, the whole repo was read, and no import of the package
+    is found.
+  - Symbol kinds `config`, `endpoint` and `binary` cannot be checked and give `unknown` or
+    `skipped`.
+  - Reasons may name file paths, never source lines.
+- Exposure stage in v0.1 never drops (FR-015): `pass` when user context says the system is
+  internet-facing, `skipped` without overlay data, otherwise `unknown`.
+- `bundle_sha256` is the SHA-256 of the released `tar.gz` bytes, as the feed repo's
+  `scripts/build_bundle.py` writes it and the engine verifies it.
+- What is signed: the feed release signs `manifest.json`. The engine verifies the manifest's
+  signature, then the bundle hash, then every file hash. Signatures are Sigstore bundles
+  (`manifest.json.sigstore.json`) produced by cosign keyless (FR-016). The engine accepts only
+  the identity `^https://github\.com/exponen-agi/zero-day-hat-feed/\.github/workflows/release\.yml@refs/tags/v.*$`
+  with the issuer `https://token.actions.githubusercontent.com`.
 - Verifier interface: `verify(bundle, signature) -> {ok, signer, reason}`. The first
   implementation is cosign keyless (FR-016). A project key stays possible behind the interface.
 - Cache key for LLM results: `advisory_id + overlay_updated + prompt_version`.

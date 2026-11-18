@@ -41,9 +41,9 @@ Each finding records a status per stage (`pass`, `drop`, `unknown`, `skipped`) a
 
 - `surfaced`: shown to the user.
 - `dropped`: filtered out, with the reason recorded. Nothing is hidden silently.
-- `watch`: a near miss kept visible, for example exploitable only if a config changes.
+- `watch`: a near miss kept visible, for example exploitable only if a config changes. Reserved: v0.1 does not emit it.
 
-The finding schema is in `schemas/`. The dropped log is how a person audits the filter and how the replay benchmark measures misses.
+The v0.1 rules that choose a disposition are in [data-model.md](../specs/001-mvp-filter-engine/data-model.md#stage-flow-and-disposition). The finding schema is in `schemas/`. The dropped log is how a person audits the filter and how the replay benchmark measures misses.
 
 ## 7. Token-saving levers
 

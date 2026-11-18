@@ -1,0 +1,24 @@
+# Fake fixture in the shape of a poetry.lock. Package names start with example-.
+
+[[package]]
+name = "example-web"
+version = "3.0.2"
+description = "Example package"
+optional = false
+python-versions = ">=3.9"
+groups = ["main"]
+files = []
+
+[[package]]
+name = "example-linter"
+version = "0.9.1"
+description = "Example dev tool"
+optional = false
+python-versions = ">=3.9"
+groups = ["dev"]
+files = []
+
+[metadata]
+lock-version = "2.1"
+python-versions = ">=3.9"
+content-hash = "0000000000000000000000000000000000000000000000000000000000000000"

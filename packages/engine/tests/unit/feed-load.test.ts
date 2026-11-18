@@ -1,0 +1,168 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { loadFeed } from "../../src/feed/load.ts";
+import type { Verifier } from "../../src/feed/verify.ts";
+
+const fixtures = fileURLToPath(new URL("../fixtures/", import.meta.url));
+const signed: Verifier = { verify: async () => ({ ok: true, signer: "stub-signer", reason: "" }) };
+const badSignature: Verifier = { verify: async () => ({ ok: false, signer: null, reason: "stub says no" }) };
+/** Three hours after the fixtures' generated_at. */
+const now = new Date("2026-11-07T03:00:00Z");
+
+function setup() {
+  const root = mkdtempSync(join(tmpdir(), "zdh-feed-"));
+  /** A downloaded release: the fixture's manifest and bundle, plus a signature file unless told otherwise. */
+  const candidate = (fixture: string, sign = true) => {
+    const dir = mkdtempSync(join(root, "candidate-"));
+    cpSync(join(fixtures, fixture), dir, { recursive: true });
+    if (sign) writeFileSync(join(dir, "manifest.json.sigstore.json"), "{}");
+    return dir;
+  };
+  const load = (candidateDir: string | undefined, extra: { verifier?: Verifier; now?: Date; engineVersion?: string } = {}) =>
+    loadFeed({ candidateDir, cacheDir: join(root, "cache"), verifier: signed, maxAgeHours: 48, now, engineVersion: "0.0.0", ...extra });
+  return { candidate, load, done: () => rmSync(root, { recursive: true }) };
+}
+
+test("a good signed bundle is loaded and feed_status shows it verified (US2 scenario 1)", async () => {
+  const s = setup();
+  try {
+    const r = await s.load(s.candidate("feed-good"));
+    assert.deepEqual(r.status, {
+      version: "0.0.0",
+      signature_verified: true,
+      signer: "stub-signer",
+      generated_at: "2026-11-07T00:00:00Z",
+      age_hours: 3,
+      tiers: { hot: 0, warm: 1, cold: 0 },
+      min_engine_version: "0.0.0",
+      engine_compatible: true,
+      failure: null,
+      warnings: [],
+    });
+    assert.deepEqual([...r.files.keys()], ["overlays/example-0001.yml"]);
+    assert.equal(r.manifest?.feed_version, "0.0.0");
+  } finally {
+    s.done();
+  }
+});
+
+test("the last verified bundle is served again when there is no new candidate", async () => {
+  const s = setup();
+  try {
+    await s.load(s.candidate("feed-good"));
+    // The stored bundle is not signature-checked again, so this works offline.
+    const r = await s.load(undefined, { verifier: badSignature });
+    assert.equal(r.status.signature_verified, true);
+    assert.equal(r.status.failure, null);
+    assert.equal(r.files.size, 1);
+  } finally {
+    s.done();
+  }
+});
+
+test("a tampered bundle is refused, the previous one is kept, and the failure is reported (US2 scenario 2)", async () => {
+  const s = setup();
+  try {
+    const before = await s.load(s.candidate("feed-good"));
+    const r = await s.load(s.candidate("feed-tampered"));
+    assert.match(r.status.failure!, /refused.*overlays\/example-0001\.yml/);
+    assert.equal(r.status.signature_verified, true);
+    assert.deepEqual(r.files, before.files);
+    assert.deepEqual((await s.load(undefined)).files, before.files);
+  } finally {
+    s.done();
+  }
+});
+
+test("an unsigned bundle is refused without asking the verifier (SC-005)", async () => {
+  const s = setup();
+  try {
+    let asked = false;
+    const verifier: Verifier = { verify: async () => ((asked = true), { ok: true, signer: "stub-signer", reason: "" }) };
+    const r = await s.load(s.candidate("feed-good", false), { verifier });
+    assert.match(r.status.failure!, /unsigned/);
+    assert.equal(asked, false);
+    assert.equal(r.status.signature_verified, false);
+    assert.equal(r.status.version, null);
+    assert.equal(r.manifest, null);
+    assert.equal(r.files.size, 0);
+    assert.equal((await s.load(undefined)).files.size, 0);
+  } finally {
+    s.done();
+  }
+});
+
+test("a bundle whose signature fails is refused with the verifier's reason", async () => {
+  const s = setup();
+  try {
+    const r = await s.load(s.candidate("feed-good"), { verifier: badSignature });
+    assert.match(r.status.failure!, /stub says no/);
+    assert.equal(r.files.size, 0);
+  } finally {
+    s.done();
+  }
+});
+
+test("the signature is checked over the manifest bytes, with the signature file's bytes", async () => {
+  const s = setup();
+  try {
+    const dir = s.candidate("feed-good");
+    const seen: Uint8Array[] = [];
+    const verifier: Verifier = {
+      verify: async (artifact, signature) => (seen.push(artifact, signature), { ok: true, signer: "stub-signer", reason: "" }),
+    };
+    await s.load(dir, { verifier });
+    assert.deepEqual(Buffer.from(seen[0]!), readFileSync(join(dir, "manifest.json")));
+    assert.equal(Buffer.from(seen[1]!).toString(), "{}");
+  } finally {
+    s.done();
+  }
+});
+
+test("wrong manifest hash, path traversal and a missing bundle are refused", async () => {
+  const s = setup();
+  try {
+    const wrong = s.candidate("feed-good");
+    const m = JSON.parse(readFileSync(join(wrong, "manifest.json"), "utf8"));
+    writeFileSync(join(wrong, "manifest.json"), JSON.stringify({ ...m, bundle_sha256: "0".repeat(64) }));
+    assert.match((await s.load(wrong)).status.failure!, /bundle_sha256/);
+    assert.match((await s.load(s.candidate("feed-traversal"))).status.failure!, /unsafe path/);
+    const empty = s.candidate("feed-good");
+    rmSync(join(empty, "zero-day-hat-feed-0.0.0.tar.gz"));
+    assert.match((await s.load(empty)).status.failure!, /\.tar\.gz/);
+    assert.equal((await s.load(undefined)).files.size, 0);
+  } finally {
+    s.done();
+  }
+});
+
+test("a bundle that needs a newer engine is refused", async () => {
+  const s = setup();
+  try {
+    const dir = s.candidate("feed-good");
+    const m = JSON.parse(readFileSync(join(dir, "manifest.json"), "utf8"));
+    writeFileSync(join(dir, "manifest.json"), JSON.stringify({ ...m, min_engine_version: "9.0.0" }));
+    assert.match((await s.load(dir)).status.failure!, /engine 9\.0\.0/);
+  } finally {
+    s.done();
+  }
+});
+
+test("a feed older than the maximum age carries a staleness warning (US2 scenario 3)", async () => {
+  const s = setup();
+  try {
+    const dir = s.candidate("feed-good");
+    assert.deepEqual((await s.load(dir, { now: new Date("2026-11-09T00:00:00Z") })).status.warnings, []);
+    const r = await s.load(dir, { now: new Date("2026-11-09T12:00:00Z") });
+    assert.equal(r.status.age_hours, 60);
+    assert.equal(r.status.warnings.length, 1);
+    assert.match(r.status.warnings[0]!, /60 hours old.*48/);
+    assert.equal(r.files.size, 1);
+  } finally {
+    s.done();
+  }
+});

@@ -43,11 +43,21 @@ export function matchAdvisory(subject: Pick<Subject, "ecosystem" | "name" | "ver
   if (entries.length === 0) {
     return { status: "drop", reason: `${advisory.id} lists no affected entry for ${ecosystem} package ${name}` };
   }
+  // A withdrawn advisory is one upstream no longer stands behind. It is kept as a dropped finding.
+  if (advisory.withdrawn) {
+    return { status: "drop", reason: `${advisory.id} was withdrawn upstream on ${advisory.withdrawn}` };
+  }
   let uncomparable = false;
+  let listed = false;
   const outside: string[] = [];
   for (const entry of entries) {
-    if (entry.versions?.includes(version)) {
-      return { status: "pass", reason: `${version} is listed as an affected version in ${advisory.id}` };
+    for (const v of entry.versions ?? []) {
+      listed = true;
+      // Equal strings are equal versions in any ecosystem. Otherwise the ecosystem decides, so
+      // PEP 440 "1.0" matches "1.0.0".
+      const c = v === version ? 0 : compareVersions(ecosystem, version, v);
+      if (c === 0) return { status: "pass", reason: `${version} is listed as an affected version in ${advisory.id}` };
+      if (c === null) uncomparable = true;
     }
     for (const range of entry.ranges ?? []) {
       if (range.type === "GIT") continue; // commit ranges say nothing about a package version
@@ -62,11 +72,12 @@ export function matchAdvisory(subject: Pick<Subject, "ecosystem" | "name" | "ver
   if (uncomparable) {
     return {
       status: "unknown",
-      reason: `could not compare ${ecosystem} version ${version} with the ranges of ${advisory.id}, so it is not dropped`,
+      reason: `could not compare ${ecosystem} version ${version} with the affected versions of ${advisory.id}, so it is not dropped`,
     };
   }
-  return {
-    status: "drop",
-    reason: `${version} is outside every affected range of ${advisory.id}` + (outside.length ? ` (${outside.join("; ")})` : ""),
-  };
+  const why = [
+    ...(outside.length ? [`is outside every affected range of ${advisory.id} (${outside.join("; ")})`] : []),
+    ...(listed ? [`is not in the listed affected versions of ${advisory.id}`] : []),
+  ];
+  return { status: "drop", reason: `${version} ${why.length ? why.join(" and ") : `matches no affected range of ${advisory.id}`}` };
 }

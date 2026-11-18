@@ -1,0 +1,47 @@
+schema_version: 1
+id: GHSA-h47j-hc6x-h3qq
+aliases:
+  - CVE-2019-10758
+  - SNYK-JS-MONGOEXPRESS-473215
+packages:
+  - ecosystem: npm
+    name: "mongo-express"
+affected_symbols:
+  - package: "mongo-express"
+    symbol: "toBSON"
+    kind: function
+    note: "In lib/bson.js. Evaluates the submitted string inside a Node vm context. The KEV entry names endpoints that use this method."
+exploit_conditions:
+  - "A mongo-express instance older than the fixed version is running."
+  - "The attacker can log in to it. The advisory describes the impact as code execution by any authenticated user."
+  - "The attacker submits crafted text in a field that is parsed as BSON, such as the create index field used in the advisory, and it is evaluated on the host."
+runtime_indicators:
+  - kind: library
+    value: "mongo-express"
+    note: "Running as a web application at a version below the fix."
+exploit_status: exploited_in_wild
+fix:
+  summary: "Upgrade mongo-express to 0.54.0 or later."
+  min_fixed_versions:
+    - ecosystem: npm
+      name: "mongo-express"
+      version: "0.54.0"
+evidence:
+  - url: https://osv.dev/vulnerability/GHSA-h47j-hc6x-h3qq
+    title: "OSV record GHSA-h47j-hc6x-h3qq"
+    retrieved: 2026-11-14
+  - url: https://raw.githubusercontent.com/github/advisory-database/main/advisories/github-reviewed/2019/12/GHSA-h47j-hc6x-h3qq/GHSA-h47j-hc6x-h3qq.json
+    title: "GitHub Advisory Database record GHSA-h47j-hc6x-h3qq (raw JSON)"
+    retrieved: 2026-11-14
+  - url: https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json
+    title: "CISA Known Exploited Vulnerabilities catalog (JSON feed), entry for CVE-2019-10758"
+    retrieved: 2026-11-14
+  - url: https://raw.githubusercontent.com/mongo-express/mongo-express/ea02b364d43f179f191fc91fb9962efdb0843a8d/lib/bson.js
+    title: "mongo-express lib/bson.js at the commit the advisory references (toBSON)"
+    retrieved: 2026-11-14
+tier: warm
+provenance:
+  drafted_by: llm
+  reviewed_by: []
+  reviewed_on: null
+updated: 2026-11-14
