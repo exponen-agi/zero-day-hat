@@ -90,6 +90,7 @@ Turn a vague ask into something verifiable, then loop until verified.
 | Unit and contract tests | `npm test` |
 | Replay benchmark (calls OSV, cached) | `npm run replay` |
 | Check the replay dataset against OSV | `npm run replay:verify` |
+| Scan a repository (calls OSV, cached) | `npm run zdh -- scan <path>` |
 
 Pipeline commands arrive with the first Python package. Add them here when they exist, not
 before.

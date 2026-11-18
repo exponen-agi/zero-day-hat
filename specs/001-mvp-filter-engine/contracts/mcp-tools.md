@@ -1,6 +1,7 @@
 # MCP tool contracts (v0.1, planned)
 
-Status: pre-alpha contract. Nothing is implemented. Types refer to the JSON Schemas in
+Status: pre-alpha contract. `scan` and `feed_status` exist in the engine and the `zdh` CLI, not
+yet over MCP (T034). `explain_finding` and `propose_fix` are not implemented. Types refer to the JSON Schemas in
 [`schemas/`](../../../schemas/). All tools return structured JSON. Errors use MCP error results with
 a stable `code`.
 

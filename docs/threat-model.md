@@ -22,7 +22,7 @@ Planned mitigations: `propose_fix` never writes. `apply_fix` needs an approval t
 
 ## Signing
 
-Unsigned or tampered feed content is rejected. `feed_status` reports whether the signature verified and the feed age, so a stale or unverified feed is visible instead of silently used. Key handling is undecided.
+Unsigned or tampered feed content is rejected. `feed_status` reports whether the signature verified and the feed age, so a stale or unverified feed is visible instead of silently used.
 
 ## Tenant isolation in managed mode
 

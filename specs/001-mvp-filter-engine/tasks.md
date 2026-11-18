@@ -15,14 +15,14 @@
 
 - [x] T001 Create workspace and packages per plan in `packages/` and `package.json`
 - [x] T002 [P] Add CI jobs for existing gates (skills, evals, doc coherence, schema validation)
-- [ ] T003 [P] Add schema validation helper and fixtures with fake IDs in `packages/engine/tests/fixtures/`
+- [x] T003 [P] Add schema validation helper and fixtures with fake IDs in `packages/engine/tests/fixtures/`
 
 ## Phase 2: Foundational
 
 - [x] T004 Resolve [NEEDS CLARIFICATION] items FR-013, FR-014, FR-016 or record the v0.1 defaults in spec.md
 - [ ] T005 Verify OSV access method, library choices and MCP SDK per research.md, update research.md
 - [ ] T006 [P] Define TypeScript types generated from `schemas/*.schema.json` in `packages/engine/src/types/`
-- [ ] T007 Implement finding and stage model with mandatory drop reasons in `packages/engine/src/findings.ts`
+- [x] T007 Implement finding and stage model with mandatory drop reasons in `packages/engine/src/findings.ts`
 
 **Checkpoint**: Types and finding model ready.
 
@@ -32,19 +32,19 @@
 
 **Independent Test**: Fixture repos and the replay benchmark.
 
-- [ ] T008 [P] [US1] Contract test: scan output validates against finding schema in `packages/engine/tests/contract/finding.test.ts`
-- [ ] T009 [P] [US1] Test: every dropped finding has a stage and reason in `packages/engine/tests/unit/drops.test.ts`
-- [ ] T010 [P] [US1] Test: scan makes no network call besides feed and OSV in `packages/engine/tests/integration/egress.test.ts`
+- [x] T008 [P] [US1] Contract test: scan output validates against finding schema in `packages/engine/tests/contract/finding.test.ts`
+- [x] T009 [P] [US1] Test: every dropped finding has a stage and reason in `packages/engine/tests/unit/drops.test.ts`
+- [x] T010 [P] [US1] Test: scan makes no network call besides feed and OSV in `packages/engine/tests/integration/egress.test.ts`
 - [x] T011 [P] [US1] npm lockfile parser in `packages/engine/src/fingerprint/npm.ts`
-- [ ] T012 [P] [US1] PyPI lockfile parser in `packages/engine/src/fingerprint/pypi.ts`
-- [ ] T013 [US1] Fingerprint builder in `packages/engine/src/fingerprint/index.ts` (depends on T011, T012)
+- [x] T012 [P] [US1] PyPI lockfile parser in `packages/engine/src/fingerprint/pypi.ts`
+- [x] T013 [US1] Fingerprint builder in `packages/engine/src/fingerprint/index.ts` (depends on T011, T012)
 - [x] T014 [P] [US1] OSV client with cache in `packages/engine/src/osv/`
 - [x] T015 [US1] Match stage with ecosystem version rules in `packages/engine/src/stages/match.ts` (depends on T013, T014)
-- [ ] T016 [US1] Overlay join by ID and alias in `packages/engine/src/overlay.ts`
-- [ ] T017 [US1] Usage stage (import and symbol check) in `packages/engine/src/stages/usage.ts`
-- [ ] T018 [US1] Exposure stage from user context in `packages/engine/src/stages/exposure.ts`
-- [ ] T019 [US1] Disposition rules per data-model.md in `packages/engine/src/disposition.ts`
-- [ ] T020 [US1] `scan` in engine and CLI in `packages/engine/src/scan.ts`, `packages/cli/`
+- [x] T016 [US1] Overlay join by ID and alias in `packages/engine/src/overlay.ts`
+- [x] T017 [US1] Usage stage (import and symbol check) in `packages/engine/src/stages/usage.ts`
+- [x] T018 [US1] Exposure stage from user context in `packages/engine/src/stages/exposure.ts`
+- [x] T019 [US1] Disposition rules per data-model.md in `packages/engine/src/disposition.ts`
+- [x] T020 [US1] `scan` in engine and CLI in `packages/engine/src/scan.ts`, `packages/cli/`
 - [x] T021 [P] [US1] Replay benchmark runner over `evals/` in `packages/bench/`
 - [x] T022 [US1] Verify benchmark cases against OSV and replace unverified cases with 20 to 30 checked ones in `evals/`
 
@@ -58,14 +58,16 @@ done, see research.md. `packages/engine/src/scan.ts` is stage 1 only and is not 
 
 **Goal**: Only verified feeds influence results.
 
-- [ ] T023 [P] [US2] Tests with good, tampered and unsigned bundle fixtures in `packages/engine/tests/unit/verify.test.ts`
-- [ ] T024 [US2] Verifier interface and first implementation in `packages/engine/src/feed/verify.ts`
-- [ ] T025 [US2] Bundle loader with last-good fallback in `packages/engine/src/feed/load.ts`
-- [ ] T026 [US2] `feed_status` in engine and CLI
+- [x] T023 [P] [US2] Tests with good, tampered and unsigned bundle fixtures in `packages/engine/tests/unit/verify.test.ts`
+- [ ] T024 [US2] Verifier interface and first implementation in `packages/engine/src/feed/verify.ts`. The interface
+  and the cosign keyless adapter exist, with the Sigstore call injected and tested with stubs. Open until
+  T044 adds the library
+- [x] T025 [US2] Bundle loader with last-good fallback in `packages/engine/src/feed/load.ts`
+- [x] T026 [US2] `feed_status` in engine and CLI
 - [ ] T027 [P] [US2] Contract test: a manifest built by the feed repo's `scripts/build_bundle.py` validates against `schemas/bundle-manifest.schema.json` and passes `checkBundle`
-- [ ] T028 [US2] Staleness warning in scan output
+- [x] T028 [US2] Staleness warning in scan output
 - [ ] T040 [US2] Feed download from GitHub release assets, with an offline copy-in path for air-gapped sites. Test first
-- [ ] T041 [US2] Overlay validation against `schemas/overlay.schema.json` at load; invalid overlays are refused and logged. Test first
+- [x] T041 [US2] Overlay validation against `schemas/overlay.schema.json` at load; invalid overlays are refused and logged. Test first
 - [ ] T043 [US2] Refuse a feed older than the last verified one (rollback protection). Test first
 - [ ] T044 [US2] Decide and add the Sigstore verification dependency (options in research.md). Test first
 

@@ -8,6 +8,17 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- `zdh scan [path]` and `zdh feed-status`: the full scan runs the fingerprint, match, overlay
+  join, usage, exposure and disposition stages. Without a verified feed it runs match only and
+  says so.
+- npm and Python lockfiles (`requirements*.txt`, `poetry.lock`, `uv.lock`, `Pipfile.lock`)
+  are read without executing anything. Lines that cannot be read are reported.
+- Feed bundles are checked against their signed manifest and every file hash, and the last
+  verified bundle is kept when a new one fails. Signature checking itself is not in this build
+  yet, so no feed is reported as verified.
+- Overlays are joined by advisory ID or alias. An unreviewed overlay, a transitive dependency or
+  missing data can never cause a drop.
+
 - `packages/engine`: npm lockfile reader, OSV client with an on-disk cache, the stage-1 match
   with npm and PyPI version rules, and finding records that keep every drop with its reason.
 - `packages/bench`: the replay benchmark runner (`npm run replay`) and a check of the dataset
