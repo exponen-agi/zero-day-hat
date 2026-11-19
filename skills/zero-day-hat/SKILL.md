@@ -2,7 +2,7 @@
 name: zero-day-hat
 description: Sets up scheduled monitoring for newly disclosed vulnerabilities in a repository. It polls the Zero-Day Hat feed version through the Zero-Day Hat MCP server, runs scans, reports relevant findings and proposes fixes for approval. Use when the user asks to watch a codebase for new CVEs, schedule dependency vulnerability scans, or set up a recurring security check that reports only what matters for their system.
 license: MIT
-compatibility: Planned, not released. Requires the Zero-Day Hat MCP server (not yet available) and an environment that can run a scheduled job (cron, a CI schedule, or the agent's own scheduled routine).
+compatibility: Pre-alpha, not released. Requires the Zero-Day Hat MCP server (zdh-mcp, stdio, run from a checkout of the repository) and an environment that can run a scheduled job (cron, a CI schedule, or the agent's own scheduled routine).
 metadata:
   status: pre-alpha
   source: https://github.com/exponen-agi/zero-day-hat
@@ -10,8 +10,8 @@ metadata:
 
 # Zero-Day Hat monitoring setup
 
-Status: pre-alpha. The Zero-Day Hat MCP server this skill depends on is planned and has not
-been released. Product intent is in [`intent/INTENT.md`](../../intent/INTENT.md) and the tool
+Status: pre-alpha. The Zero-Day Hat MCP server this skill depends on (`zdh-mcp`, in
+`packages/mcp-server`) exists in the repository and has not been released. Product intent is in [`intent/INTENT.md`](../../intent/INTENT.md) and the tool
 contracts are in [`specs/001-mvp-filter-engine/contracts/`](../../specs/001-mvp-filter-engine/contracts/).
 
 ## What this skill does
@@ -23,9 +23,10 @@ stateless job:
 2. If the feed version is unchanged since the last run and no lockfile changed, record "no change"
    and stop.
 3. Call `scan` on the repository. Report surfaced and watch findings. Mention how many were
-   dropped and where the full log is. Never hide a drop.
+   dropped: `scan` returns them with their reasons, and `explain_finding` works on them too. Never
+   hide a drop.
 4. For each surfaced finding the user wants to act on, call `propose_fix`. It returns a dry-run diff
-   and a test plan, and writes nothing.
+   and a test plan, or `kind: none` with mitigations, and writes nothing.
 
 ## Hard rules
 
@@ -40,7 +41,9 @@ stateless job:
 
 ## Setup steps
 
-1. Confirm the MCP server is connected and `feed_status` works.
+1. Confirm the MCP server is connected and `feed_status` works. The server runs over stdio as
+   `node packages/mcp-server/src/server.ts` from a checkout, started in the repository to watch.
+   It uses the same cache as the `zdh` CLI (`ZDH_CACHE_DIR`, else the OS cache directory).
 2. Ask the user which scheduler to use: cron on a host, a CI schedule, or the agent's scheduled
    routine. Ask how often. Daily is a sensible default for the feed check.
 3. Create the job with the scheduler's own mechanism. The job prompt is in

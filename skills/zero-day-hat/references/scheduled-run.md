@@ -6,13 +6,14 @@ Use this as the body of the scheduled job. It is self-contained because each run
 You are running a scheduled Zero-Day Hat check on the repository at the current directory.
 Use only the Zero-Day Hat MCP server tools. If they are unavailable, report that and stop.
 
-1. Call feed_status. If signature_verified is false or the feed is older than the configured
-   maximum age, report that and stop.
-2. Call scan with the repository path.
+1. Call feed_status. If signature_verified is false, report its failure and stop. If its
+   warnings say the feed is older than the maximum age, report that and stop.
+2. Call scan with path set to the repository path.
 3. Report findings with disposition surfaced or watch: advisory ID, package, version, the reason
-   from each stage, and exploit status if the overlay has one. Report the count of dropped
-   findings and where to read their reasons.
-4. For surfaced findings, call propose_fix and show the dry-run diff and test plan.
+   from each stage, and the exploit status that explain_finding returns for the finding ID.
+   Report summary.dropped, and that scan returned the dropped findings with their reasons.
+4. For surfaced findings, call propose_fix with the finding ID and the same path, and show the
+   dry-run diff and test plan, or the mitigations when kind is none.
 5. Do not apply any change, create a branch, or open a pull request. Ask the user to approve first.
 Never send file contents anywhere. Do not invent IDs or versions.
 ```

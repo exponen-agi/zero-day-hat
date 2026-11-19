@@ -14,12 +14,12 @@ Decisions for Phase 0. The v0.1 defaults for ecosystems, usage depth and signing
 | LLM role | Optional triage of survivors only | Constitution VII | LLM per advisory |
 | Signing | cosign keyless through GitHub Actions OIDC, behind a verifier interface | No key to store or rotate | A project key |
 | Languages | TypeScript engine, Python pipeline | AGENTS.md | Single language |
+| MCP SDK | `@modelcontextprotocol/server` 2.4.0, the official TypeScript SDK v2, over stdio (`StdioServerTransport`). Input schemas in `zod` 4. Tests use `@modelcontextprotocol/client` 2.4.0 (in-memory pair and stdio) | 2.4.0 is the npm `latest` tag (checked 2026-11-19); it needs Node 20 or newer. API read in the SDK's v2.4.0 README, `docs/servers/tools.md`, `docs/servers/errors.md`, `docs/testing.md` and `docs/migration/upgrade-to-v2.md`, and in its type definitions | v1, the single `@modelcontextprotocol/sdk` package (1.32.2) that v2 splits up |
 
 ## To verify before implementation
 
 - OSV rate limits and bulk-download option. Not yet read. Licence terms per source are listed in
   the feed repo's `NOTICE`.
-- MCP TypeScript SDK version and transport support. Not yet checked.
 - Signature tooling behaviour. Open: which Sigstore verification library the engine uses (T044).
   The verifier takes the Sigstore call injected, so no library is a dependency yet. The options:
   `sigstore`, which fetches the trust root over the network (about 43 packages), or
@@ -43,7 +43,7 @@ Each line says what was run, not what is assumed.
 | Range evaluation | The algorithm in the OSV schema's evaluation section, with `0` treated as "before every version" | Unit tests, replay run |
 | Schema validation in tests | `ajv` (2020-12 build) with `ajv-formats` | Contract test |
 
-Still open from the list above: the MCP SDK, the Sigstore library, OSV rate limits, and how the
+Still open from the list above: the Sigstore library, OSV rate limits, and how the
 first scan of a large repository performs (one request per package is unmeasured).
 
 ## Lockfiles supported in v0.1 (T012)
