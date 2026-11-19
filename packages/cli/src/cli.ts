@@ -2,13 +2,34 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
-import { cacheDir, createOsvClient, loadFeed, parseOverlays, scan, type FeedStatus, type Overlay, type Verifier } from "@zero-day-hat/engine";
+import {
+  cacheDir,
+  cachedAdvisory,
+  createOsvClient,
+  explainFinding,
+  findFinding,
+  joinedOverlay,
+  loadFeed,
+  loadLastScan,
+  parseOverlays,
+  proposeFix,
+  saveLastScan,
+  scan,
+  type Explanation,
+  type FeedStatus,
+  type FixProposal,
+  type Overlay,
+  type Verifier,
+} from "@zero-day-hat/engine";
 
 const USAGE = `Usage:
   zdh scan [path] [--json] [--offline] [--feed-dir <dir>] [--max-feed-age-hours N]
   zdh feed-status [--json] [--feed-dir <dir>] [--max-feed-age-hours N]
+  zdh explain <finding-id> [path] [--json]
+  zdh propose-fix <finding-id> [path] [--json]
 
-Exit codes: 0 nothing surfaced, 1 surfaced findings, 2 error.
+explain and propose-fix read the last scan of [path], saved by zdh scan. propose-fix changes nothing.
+Exit codes: scan 0 nothing surfaced, 1 surfaced findings; the others 0 on success; 2 error.
 Cache: $ZDH_CACHE_DIR, else the OS cache directory plus zero-day-hat.`;
 
 // No Sigstore library is installed yet, so no signature can be checked. Every feed is refused,
@@ -57,7 +78,9 @@ async function main(argv: string[]): Promise<number> {
       "max-feed-age-hours": { type: "string", default: "48" },
     },
   });
-  const [command, path, ...extra] = positionals;
+  const [command, ...args] = positionals;
+  const takesId = command === "explain" || command === "propose-fix";
+  const [id, path, ...extra] = takesId ? args : [undefined, ...args];
   const maxAgeHours = Number(values["max-feed-age-hours"]);
   if (!Number.isFinite(maxAgeHours) || maxAgeHours < 0) throw new UsageError("--max-feed-age-hours must be a number of hours");
   if (extra.length || (command === "feed-status" && path !== undefined)) throw new UsageError("too many arguments");
@@ -76,12 +99,41 @@ async function main(argv: string[]): Promise<number> {
     }
     return 0;
   }
+  if (takesId) {
+    if (!id) throw new UsageError(`${command} needs a finding ID`);
+    const repoPath = resolve(path ?? ".");
+    // FindingNotFoundError when there is no saved scan or no such ID; it says to run zdh scan first.
+    const finding = findFinding(loadLastScan(root, repoPath)?.result ?? null, id);
+    const loaded = await feed(root, feedDir, maxAgeHours);
+    // Read offline from the cache that zdh scan filled: neither command calls the network.
+    const osvCacheDir = join(root, "osv");
+    if (command === "explain") {
+      const explanation = await explainFinding(finding, { osvCacheDir, overlays: loaded.overlays, feed_version: loaded.status.version });
+      if (values.json) console.log(JSON.stringify(explanation, null, 2));
+      else printExplanation(explanation);
+      return 0;
+    }
+    const record = (await cachedAdvisory(osvCacheDir, finding))?.record ?? null;
+    const proposal = proposeFix(finding, repoPath, record, { overlay: joinedOverlay(finding, loaded.overlays, loaded.status.version) });
+    if (values.json) {
+      console.log(JSON.stringify(proposal, null, 2));
+      console.error(DRY_RUN);
+    } else printProposal(proposal);
+    return 0;
+  }
   if (command !== "scan") throw new UsageError(command ? `unknown command ${command}` : "no command");
 
   const loaded = await feed(root, feedDir, maxAgeHours);
   const osv = createOsvClient({ cacheDir: join(root, "osv"), offline: values.offline });
-  const result = await scan({ path: resolve(path ?? "."), osv, feed: loaded.status, overlays: loaded.overlays });
+  const repoPath = resolve(path ?? ".");
+  const result = await scan({ path: repoPath, osv, feed: loaded.status, overlays: loaded.overlays });
   result.warnings.push(...loaded.warnings);
+  // Kept in the cache for explain and propose-fix, dropped findings included (constitution IV).
+  try {
+    saveLastScan(root, repoPath, result);
+  } catch (err) {
+    result.warnings.push(`the scan result could not be saved, so explain and propose-fix cannot use it: ${(err as Error).message}`);
+  }
   if (values.json) console.log(JSON.stringify(result, null, 2));
   else {
     const { surfaced, watch, dropped } = result.summary;
@@ -93,6 +145,37 @@ async function main(argv: string[]): Promise<number> {
     for (const w of result.warnings) console.log(`warning: ${w}`);
   }
   return result.summary.surfaced > 0 ? 1 : 0;
+}
+
+const DRY_RUN = "Nothing was changed. Applying a fix needs your approval (v0.3).";
+
+function printExplanation(e: Explanation) {
+  const { ecosystem, name, version, location } = e.subject;
+  const a = e.advisory;
+  console.log(`${a.id} ${ecosystem} ${name}@${version}${location ? ` (${location})` : ""}: ${e.disposition}`);
+  console.log(`reason: ${e.reason}`);
+  console.log(`advisory: ${a.id}${a.aliases.length ? `, aliases ${a.aliases.join(", ")}` : ""}, severity: ${a.severity || "none given upstream"}, source: ${a.source}`);
+  if (a.summary !== null) console.log(`summary: ${a.summary}`);
+  for (const r of a.references) console.log(`reference: ${r.url}`);
+  console.log(`upstream: ${a.upstream}`);
+  console.log("stages:");
+  for (const s of e.stages) console.log(`  ${s.name}: ${s.status}, ${s.reason}`);
+  console.log(`overlay: ${e.overlay.note}`);
+  for (const ev of e.overlay.evidence) console.log(`  evidence: ${ev.url} (${ev.title})`);
+  console.log(`exploit status: ${e.exploit_status.status} (${e.exploit_status.source})`);
+  if (e.limits.length === 0) console.log("limits: none, every stage decided");
+  else console.log(`limits:\n${e.limits.map((l) => `  - ${l}`).join("\n")}`);
+}
+
+function printProposal(p: FixProposal) {
+  const list = (items: string[]) => (items.length ? items.map((i) => `\n  - ${i}`).join("") : " none");
+  console.log(p.finding_id);
+  console.log(`kind: ${p.kind}`);
+  console.log(`summary: ${p.summary}`);
+  if (p.diff) console.log(`diff:\n${p.diff.trimEnd()}`);
+  console.log(`test plan:${list(p.test_plan)}`);
+  console.log(`mitigations:${list(p.mitigations)}`);
+  console.log(DRY_RUN);
 }
 
 class UsageError extends Error {}

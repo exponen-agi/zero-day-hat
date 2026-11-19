@@ -1,0 +1,11 @@
+{
+  "name": "example-app",
+  "version": "1.0.0",
+  "private": true,
+  "dependencies": {
+    "example-package": "^1.2.0"
+  },
+  "devDependencies": {
+    "example-dev-tool": "~0.1.0"
+  }
+}
