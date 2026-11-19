@@ -24,7 +24,7 @@ function setup() {
   };
   const load = (candidateDir: string | undefined, extra: { verifier?: Verifier; now?: Date; engineVersion?: string } = {}) =>
     loadFeed({ candidateDir, cacheDir: join(root, "cache"), verifier: signed, maxAgeHours: 48, now, engineVersion: "0.0.0", ...extra });
-  return { candidate, load, done: () => rmSync(root, { recursive: true }) };
+  return { candidate, load, cacheDir: join(root, "cache"), done: () => rmSync(root, { recursive: true }) };
 }
 
 test("a good signed bundle is loaded and feed_status shows it verified (US2 scenario 1)", async () => {
@@ -162,6 +162,91 @@ test("a feed older than the maximum age carries a staleness warning (US2 scenari
     assert.equal(r.status.warnings.length, 1);
     assert.match(r.status.warnings[0]!, /60 hours old.*48/);
     assert.equal(r.files.size, 1);
+  } finally {
+    s.done();
+  }
+});
+
+/** Rewrites manifest fields of a candidate. The stub verifier accepts any manifest, and checkBundle does not read these fields. */
+function edit(dir: string, fields: Record<string, unknown>) {
+  const m = JSON.parse(readFileSync(join(dir, "manifest.json"), "utf8"));
+  writeFileSync(join(dir, "manifest.json"), JSON.stringify({ ...m, ...fields }));
+  return dir;
+}
+
+test("a candidate older than the verified feed is refused and the verified one is kept (rollback, T043)", async () => {
+  const s = setup();
+  try {
+    const before = await s.load(s.candidate("feed-good"));
+    const r = await s.load(edit(s.candidate("feed-other"), { generated_at: "2026-11-06T00:00:00Z" }));
+    assert.match(r.status.failure!, /refused.*older than the verified feed 0\.0\.0/);
+    assert.equal(r.status.version, "0.0.0");
+    assert.equal(r.status.signature_verified, true);
+    assert.deepEqual(r.files, before.files);
+    const again = await s.load(undefined);
+    assert.equal(again.status.version, "0.0.0");
+    assert.deepEqual(again.files, before.files);
+  } finally {
+    s.done();
+  }
+});
+
+test("a candidate with the same generated_at but another bundle or version is refused (T043)", async () => {
+  const s = setup();
+  try {
+    const before = await s.load(s.candidate("feed-good"));
+    // feed-other was built with the same generated_at as feed-good, from one changed line.
+    const r = await s.load(s.candidate("feed-other"));
+    assert.match(r.status.failure!, /refused.*same generated_at as the verified feed 0\.0\.0/);
+    assert.deepEqual(r.files, before.files);
+    const relabelled = await s.load(edit(s.candidate("feed-good"), { feed_version: "0.0.9" }));
+    assert.match(relabelled.status.failure!, /same generated_at/);
+    assert.equal(relabelled.status.version, "0.0.0");
+  } finally {
+    s.done();
+  }
+});
+
+test("the verified feed offered again is a no-op, not a failure, and the store is not rewritten (T043)", async () => {
+  const s = setup();
+  try {
+    const before = await s.load(s.candidate("feed-good"));
+    const stored = join(s.cacheDir, "feed", "verified", "verified.json");
+    const recorded = readFileSync(stored, "utf8");
+    const r = await s.load(s.candidate("feed-good"), { now: new Date("2026-11-07T05:00:00Z") });
+    assert.equal(r.status.failure, null);
+    assert.equal(r.status.version, "0.0.0");
+    assert.equal(r.status.age_hours, 5);
+    assert.deepEqual(r.files, before.files);
+    assert.equal(readFileSync(stored, "utf8"), recorded);
+  } finally {
+    s.done();
+  }
+});
+
+test("a newer candidate replaces the verified feed, after which the old one is a rollback (T043)", async () => {
+  const s = setup();
+  try {
+    await s.load(s.candidate("feed-good"));
+    const r = await s.load(edit(s.candidate("feed-other"), { generated_at: "2026-11-07T01:00:00Z" }));
+    assert.equal(r.status.failure, null);
+    assert.equal(r.status.version, "0.0.1");
+    assert.equal(r.status.generated_at, "2026-11-07T01:00:00Z");
+    const back = await s.load(s.candidate("feed-good"));
+    assert.match(back.status.failure!, /older than the verified feed 0\.0\.1/);
+    assert.equal(back.status.version, "0.0.1");
+  } finally {
+    s.done();
+  }
+});
+
+test("a rollback check never runs before verification: an unsigned copy of the verified feed is still refused", async () => {
+  const s = setup();
+  try {
+    await s.load(s.candidate("feed-good"));
+    const r = await s.load(s.candidate("feed-good", false));
+    assert.match(r.status.failure!, /unsigned/);
+    assert.equal(r.status.version, "0.0.0");
   } finally {
     s.done();
   }

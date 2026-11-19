@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "feed_version": "0.0.1",
+  "generated_at": "2026-11-07T00:00:00Z",
+  "min_engine_version": "0.0.0",
+  "tiers": {
+    "hot": 0,
+    "warm": 1,
+    "cold": 0
+  },
+  "files": [
+    {
+      "path": "overlays/example-0001.yml",
+      "sha256": "97e748e66a0ed15cba9e79708d25b192c46b3bce6d2aa07203d3daec8fad679b",
+      "bytes": 1237,
+      "tier": "warm"
+    }
+  ],
+  "sources": [],
+  "bundle_sha256": "b7a3a1b7eab0e06272fc13a099d1a6c4e902c291164891f8204a56e436d549ba"
+}
