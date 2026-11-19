@@ -111,9 +111,10 @@ test("verified feed: overlays are joined, the feed is reported, and its warnings
   assert.deepEqual(f.overlay, { used: true, feed_version: "0.0.0" });
   assert.notEqual(f.stages.usage.status, "skipped");
   assert.equal(f.stages.exposure.status, "unknown");
-  // repo-example has lockfiles and no code, and nothing else requires its direct example-package.
-  assert.equal(f.disposition, "dropped");
-  assert.match(f.reason, /^dropped at usage: /);
+  // repo-example has lockfiles and no code: with nothing to import from, usage cannot drop.
+  assert.equal(f.stages.usage.status, "unknown");
+  assert.match(f.stages.usage.reason, /no npm source files were found/);
+  assert.equal(f.disposition, "surfaced");
 });
 
 test("refused overlays become warnings and are not joined", async () => {
@@ -186,4 +187,19 @@ test("usage does not drop a direct dependency that another installed package req
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test("usage does not drop a sole direct npm dependency in a repository with no JavaScript or TypeScript files", async () => {
+  // nosrc-npm-tooling: a Go program that uses npm for build tooling only. Not importing the
+  // package proves nothing when there is no npm code to import it from.
+  const nosrc = fileURLToPath(new URL("../fixtures/nosrc-npm-tooling", import.meta.url));
+  const overlay: Overlay = { ...example, id: "EXAMPLE-0001", packages: [{ ecosystem: "npm", name: "example-package" }], affected_symbols: [{ package: "example-package", symbol: "parseRequest", kind: "function" }] };
+  const r = await scan({ path: nosrc, osv: stubOsv(), now, feed: verifiedFeed(), overlays: [overlay] });
+  const f = r.findings.find((x) => x.subject.name === "example-package")!;
+  assert.equal(f.overlay.used, true);
+  assert.equal(f.stages.match.status, "pass");
+  assert.equal(f.stages.usage.status, "unknown", f.stages.usage.reason);
+  assert.match(f.stages.usage.reason, /no npm source files were found/);
+  assert.equal(f.disposition, "surfaced");
+  assert.equal(r.summary.dropped, 0);
 });

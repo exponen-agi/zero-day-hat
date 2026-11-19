@@ -1,13 +1,15 @@
 #!/usr/bin/env node
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import {
   cacheDir,
   cachedAdvisory,
   createOsvClient,
+  downloadFeed,
   explainFinding,
   findFinding,
+  importFeed,
   joinedOverlay,
   loadFeed,
   loadLastScan,
@@ -25,11 +27,15 @@ import {
 const USAGE = `Usage:
   zdh scan [path] [--json] [--offline] [--feed-dir <dir>] [--max-feed-age-hours N]
   zdh feed-status [--json] [--feed-dir <dir>] [--max-feed-age-hours N]
+  zdh feed-update [--tag <vX.Y.Z|latest>] [--from-dir <dir>] [--json] [--max-feed-age-hours N]
   zdh explain <finding-id> [path] [--json]
   zdh propose-fix <finding-id> [path] [--json]
 
 explain and propose-fix read the last scan of [path], saved by zdh scan. propose-fix changes nothing.
-Exit codes: scan 0 nothing surfaced, 1 surfaced findings; the others 0 on success; 2 error.
+feed-update is the only command that downloads the feed (a GitHub release, default latest);
+--from-dir takes the release files from a directory instead. A feed is used only once verified.
+Exit codes: scan 0 nothing surfaced, 1 surfaced findings; the others 0 on success; 2 error,
+and feed-update 2 when the release was refused.
 Cache: $ZDH_CACHE_DIR, else the OS cache directory plus zero-day-hat.`;
 
 // No Sigstore library is installed yet, so no signature can be checked. Every feed is refused,
@@ -61,7 +67,9 @@ async function feed(root: string, feedDir: string | undefined, maxAgeHours: numb
   // Only a stored bundle can get here: loadFeed trusts the signer recorded when it was stored.
   // This build cannot have stored it and cannot check it, so it is not used or called verified.
   if (!VERIFIER_AVAILABLE) {
-    return { status: unverified(`a stored feed bundle (${loaded.status.version}) is in the cache, but this build cannot verify signatures, so it is not used`), overlays: [], warnings: [] };
+    const stored = `a stored feed bundle (${loaded.status.version}) is in the cache, but this build cannot verify signatures, so it is not used`;
+    // Keep why a candidate was refused, if one was given.
+    return { status: unverified(loaded.status.failure ? `${loaded.status.failure}; ${stored}` : stored), overlays: [], warnings: [] };
   }
   const parsed = parseOverlays(loaded.files);
   return { status: loaded.status, overlays: parsed.overlays, warnings: parsed.refused.map((r) => r.reason) };
@@ -75,6 +83,8 @@ async function main(argv: string[]): Promise<number> {
       json: { type: "boolean", default: false },
       offline: { type: "boolean", default: false },
       "feed-dir": { type: "string" },
+      tag: { type: "string" },
+      "from-dir": { type: "string" },
       "max-feed-age-hours": { type: "string", default: "48" },
     },
   });
@@ -83,21 +93,32 @@ async function main(argv: string[]): Promise<number> {
   const [id, path, ...extra] = takesId ? args : [undefined, ...args];
   const maxAgeHours = Number(values["max-feed-age-hours"]);
   if (!Number.isFinite(maxAgeHours) || maxAgeHours < 0) throw new UsageError("--max-feed-age-hours must be a number of hours");
-  if (extra.length || (command === "feed-status" && path !== undefined)) throw new UsageError("too many arguments");
+  if (extra.length || ((command === "feed-status" || command === "feed-update") && path !== undefined)) throw new UsageError("too many arguments");
+  if (command !== "feed-update" && (values.tag !== undefined || values["from-dir"] !== undefined)) throw new UsageError("--tag and --from-dir are for feed-update");
+  if (command === "feed-update" && values["feed-dir"] !== undefined) throw new UsageError("feed-update takes --from-dir, not --feed-dir");
   const root = cacheDir();
   const feedDir = values["feed-dir"] === undefined ? undefined : resolve(values["feed-dir"]);
 
   if (command === "feed-status") {
-    const { status } = await feed(root, feedDir, maxAgeHours);
-    if (values.json) console.log(JSON.stringify(status, null, 2));
-    else {
-      console.log(`feed: ${status.version ?? "none in use"}`);
-      console.log(`signature verified: ${status.signature_verified ? "yes" : "no"}`);
-      if (status.age_hours !== null) console.log(`age: ${status.age_hours} hours`);
-      if (status.failure) console.log(`failure: ${status.failure}`);
-      for (const w of status.warnings) console.log(`warning: ${w}`);
-    }
+    printStatus((await feed(root, feedDir, maxAgeHours)).status, values.json);
     return 0;
+  }
+  if (command === "feed-update") {
+    if (values.tag !== undefined && values["from-dir"] !== undefined) throw new UsageError("--tag and --from-dir cannot be used together");
+    // A fresh, empty candidate directory beside the stored feed. Only loadFeed decides whether
+    // anything in it is kept; the candidate itself is always removed.
+    mkdirSync(join(root, "feed"), { recursive: true });
+    const tmp = mkdtempSync(join(root, "feed", "download-"));
+    try {
+      const fromDir = values["from-dir"];
+      if (fromDir !== undefined) importFeed(resolve(fromDir), tmp);
+      else await downloadFeed({ tag: values.tag ?? "latest", destDir: tmp });
+      const { status } = await feed(root, tmp, maxAgeHours);
+      printStatus(status, values.json);
+      return status.failure ? 2 : 0;
+    } finally {
+      rmSync(tmp, { recursive: true, force: true });
+    }
   }
   if (takesId) {
     if (!id) throw new UsageError(`${command} needs a finding ID`);
@@ -148,6 +169,15 @@ async function main(argv: string[]): Promise<number> {
 }
 
 const DRY_RUN = "Nothing was changed. Applying a fix needs your approval (v0.3).";
+
+function printStatus(status: FeedStatus, json: boolean) {
+  if (json) return console.log(JSON.stringify(status, null, 2));
+  console.log(`feed: ${status.version ?? "none in use"}`);
+  console.log(`signature verified: ${status.signature_verified ? "yes" : "no"}`);
+  if (status.age_hours !== null) console.log(`age: ${status.age_hours} hours`);
+  if (status.failure) console.log(`failure: ${status.failure}`);
+  for (const w of status.warnings) console.log(`warning: ${w}`);
+}
 
 function printExplanation(e: Explanation) {
   const { ecosystem, name, version, location } = e.subject;

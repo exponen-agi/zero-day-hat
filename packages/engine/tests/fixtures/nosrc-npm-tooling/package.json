@@ -1,0 +1,7 @@
+{
+  "name": "example-go-service",
+  "version": "1.0.0",
+  "private": true,
+  "devDependencies": { "example-package": "^1.2.0" },
+  "scripts": { "lint": "example-linter ." }
+}

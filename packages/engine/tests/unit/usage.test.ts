@@ -110,7 +110,23 @@ test("unknown: the package is named outside an import (npm script, config, shell
   assert.equal(run({ "Dockerfile": 'CMD ["npx", "example-web-lib"]\n' }).status, "unknown");
   assert.equal(run({ ".example-rc.yml": "plugins:\n  - example-web-lib\n" }).status, "unknown");
   // Being declared in a manifest or lockfile is not a use.
-  assert.equal(run({ "package-lock.json": '{"packages":{"node_modules/example-web-lib":{}}}' }).status, "drop");
+  assert.equal(run({ "package-lock.json": '{"packages":{"node_modules/example-web-lib":{}}}', "src/app.js": "console.log(1);\n" }).status, "drop");
+});
+
+test("unknown: no source file of the ecosystem's language at all, so a missing import proves nothing", () => {
+  // npm used only for build tooling, in a repository whose code is Go (or in files the stage does not read).
+  const cases: Record<string, string>[] = [{ "main.go": "package main\n" }, {}, { "src/App.java": "class App {}\n", "README.md": "Run make.\n" }];
+  for (const files of cases) {
+    const r = run(files);
+    assert.equal(r.status, "unknown", JSON.stringify(files));
+    assert.match(r.reason, /no npm source files were found/);
+  }
+  const py = runPy({ "main.go": "package main\n", "src/app.js": "console.log(1);\n" }, pyFn("example_yaml.loader", "module"));
+  assert.equal(py.status, "unknown");
+  assert.match(py.reason, /no PyPI source files were found/);
+  // package.json scripts are still searched first, and name the file that mentions the package.
+  const scripts = JSON.stringify({ devDependencies: { "example-web-lib": "1" }, scripts: { build: "example-web-lib build" } });
+  assert.match(run({ "package.json": scripts, "main.go": "package main\n" }).reason, /package\.json names it/);
 });
 
 test("unknown: a source file that could not be read in full, or a symlink", () => {

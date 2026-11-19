@@ -210,3 +210,60 @@ test("explain and propose-fix: exit 2 and 'run zdh scan first' with no saved sca
     assert.match(missing.stderr, /Usage/);
   }
 });
+
+// feed-update. --from-dir only: the download path is covered by downloadFeed's stub-fetch unit
+// tests, and these tests never touch the network.
+
+/** The files of a fixture release, with a placeholder signature, in a fresh directory. */
+function releaseDir() {
+  const dir = mkdtempSync(join(tmpdir(), "zdh-cli-release-"));
+  made.push(dir);
+  cpSync(join(fixtures, "feed-good"), dir, { recursive: true });
+  writeFileSync(join(dir, "manifest.json.sigstore.json"), "{}");
+  return dir;
+}
+const storedFiles = (cache: string) => {
+  const dir = join(cache, "feed", "verified");
+  return existsSync(dir) ? readdirSync(dir).sort().map((f) => [f, readFileSync(join(dir, f), "utf8")]) : null;
+};
+const leftovers = (cache: string) => (existsSync(join(cache, "feed")) ? readdirSync(join(cache, "feed")).filter((f) => f.startsWith("download-")) : []);
+
+test("feed-update --from-dir: the release is refused (no verifier in this build), exit 2, nothing stored or left behind", () => {
+  const cache = seededCache();
+  const r = run(["feed-update", "--from-dir", releaseDir()], cache);
+  assert.equal(r.status, 2, r.stderr);
+  assert.match(r.stdout, /^feed: none in use$/m);
+  assert.match(r.stdout, /^signature verified: no$/m);
+  assert.match(r.stdout, /^failure: .*signature verification is not available in this build/m);
+  assert.equal(storedFiles(cache), null);
+  assert.deepEqual(leftovers(cache), []);
+});
+
+test("feed-update --from-dir --json: a stored bundle stays exactly as it was, and is not called verified", async () => {
+  const cache = seededCache();
+  const stub = { verify: async () => ({ ok: true, signer: "stub-signer", reason: "" }) };
+  await loadFeed({ candidateDir: releaseDir(), cacheDir: cache, verifier: stub, maxAgeHours: 48, engineVersion: "0.0.0" });
+  const before = storedFiles(cache);
+  assert.notEqual(before, null);
+  const r = run(["feed-update", "--json", "--from-dir", releaseDir()], cache);
+  assert.equal(r.status, 2, r.stderr);
+  const status = JSON.parse(r.stdout);
+  assert.equal(status.signature_verified, false);
+  assert.match(status.failure, /signature verification is not available in this build/);
+  assert.deepEqual(storedFiles(cache), before);
+  assert.deepEqual(leftovers(cache), []);
+});
+
+test("feed-update: --tag with --from-dir, or a directory without a release, exits 2 with a message", () => {
+  const cache = seededCache();
+  const both = run(["feed-update", "--tag", "v0.1.0", "--from-dir", releaseDir()], cache);
+  assert.equal(both.status, 2);
+  assert.match(both.stderr, /--tag and --from-dir/);
+  const empty = mkdtempSync(join(tmpdir(), "zdh-cli-release-"));
+  made.push(empty);
+  const missing = run(["feed-update", "--from-dir", empty], cache);
+  assert.equal(missing.status, 2);
+  assert.match(missing.stderr, /manifest\.json is missing/);
+  assert.deepEqual(leftovers(cache), []);
+  for (const args of [["scan", repo, "--tag", "latest"], ["feed-update", "extra"]]) assert.equal(run(args, cache).status, 2, args.join(" "));
+});

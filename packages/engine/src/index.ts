@@ -14,6 +14,8 @@ export { scan } from "./scan.ts";
 export type { ScanOptions, ScanResult } from "./scan.ts";
 export { loadFeed } from "./feed/load.ts";
 export type { FeedStatus, LoadedFeed, LoadFeedOptions } from "./feed/load.ts";
+export { downloadFeed, importFeed, FEED_HOSTS, FEED_REPO } from "./feed/download.ts";
+export type { DownloadFeedOptions, FetchedFeed } from "./feed/download.ts";
 export { checkBundle, cosignKeylessVerifier } from "./feed/verify.ts";
 export type { Manifest, Verifier, VerifyResult } from "./feed/verify.ts";
 export { parseOverlays } from "./feed/overlays.ts";
