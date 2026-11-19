@@ -109,3 +109,23 @@ test("a workspace manifest under a lockfile is covered, and other lockfile forma
 test("a repo path that cannot be read is an error, not an empty result", () => {
   assert.throws(() => buildFingerprint(join(repo, "does-not-exist")), /does-not-exist/);
 });
+
+test("npm dependents are returned beside the fingerprint, never inside it", () => {
+  const lock = JSON.stringify({
+    lockfileVersion: 3,
+    packages: {
+      "": { dependencies: { "example-sole": "^1.0.0", "example-lib": "^1.0.0" } },
+      "node_modules/example-sole": { version: "1.0.0" },
+      "node_modules/example-lib": { version: "1.0.0", dependencies: { "example-shared": "^1.0.0" } },
+      "node_modules/example-shared": { version: "1.0.0" },
+    },
+  });
+  withRepo({ "package-lock.json": lock, "requirements.txt": "example-py==1.0\n" }, (dir) => {
+    const result = buildFingerprint(dir);
+    assert.equal(validate(result.fingerprint), true, JSON.stringify(validate.errors));
+    assert.deepEqual(
+      result.fingerprint.dependencies.map((d) => [d.name, result.requiredByOthers.get(d)]),
+      [["example-sole", false], ["example-lib", false], ["example-shared", true], ["example-py", undefined]],
+    );
+  });
+});

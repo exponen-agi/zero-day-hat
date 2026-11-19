@@ -1,0 +1,6 @@
+{
+  "name": "example-deps-app",
+  "version": "1.0.0",
+  "dependencies": { "example-package": "^1.2.0", "example-helper": "^1.0.0" },
+  "scripts": { "test": "node --test" }
+}

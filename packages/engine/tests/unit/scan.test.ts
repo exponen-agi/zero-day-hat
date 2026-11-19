@@ -1,6 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { FeedStatus } from "../../src/feed/load.ts";
 import type { Fingerprint } from "../../src/fingerprint/index.ts";
@@ -109,7 +111,9 @@ test("verified feed: overlays are joined, the feed is reported, and its warnings
   assert.deepEqual(f.overlay, { used: true, feed_version: "0.0.0" });
   assert.notEqual(f.stages.usage.status, "skipped");
   assert.equal(f.stages.exposure.status, "unknown");
-  assert.equal(f.disposition, "surfaced");
+  // repo-example has lockfiles and no code, and nothing else requires its direct example-package.
+  assert.equal(f.disposition, "dropped");
+  assert.match(f.reason, /^dropped at usage: /);
 });
 
 test("refused overlays become warnings and are not joined", async () => {
@@ -147,4 +151,39 @@ test("dependencies in an ecosystem without version rules are reported, not silen
 
 test("path and fingerprint together are refused", async () => {
   await assert.rejects(scan({ path: repo, fingerprint: fingerprintOf([]), osv: stubOsv() }), /path or fingerprint/);
+});
+
+test("usage drops a direct dependency that nothing requires or imports, with a reviewed overlay", async () => {
+  const sole = fileURLToPath(new URL("../fixtures/deps-sole-direct", import.meta.url));
+  const overlay: Overlay = { ...example, id: "EXAMPLE-0001", packages: [{ ecosystem: "npm", name: "example-package" }], affected_symbols: [{ package: "example-package", symbol: "parseRequest", kind: "function" }] };
+  const r = await scan({ path: sole, osv: stubOsv(), now, feed: verifiedFeed(), overlays: [overlay] });
+  const f = r.findings.find((x) => x.subject.name === "example-package")!;
+  assert.equal(f.stages.match.status, "pass");
+  assert.equal(f.stages.usage.status, "drop", f.stages.usage.reason);
+  assert.equal(f.disposition, "dropped");
+  assert.match(f.reason, /^dropped at usage: .*no other installed package requires/);
+  assert.equal(r.summary.dropped, 1);
+
+  // The same scan with an overlay no person has reviewed cannot hide the finding.
+  const unreviewed: Overlay = { ...overlay, provenance: { drafted_by: "llm", reviewed_by: [], reviewed_on: null } };
+  const u = (await scan({ path: sole, osv: stubOsv(), now, feed: verifiedFeed(), overlays: [unreviewed] })).findings.find((x) => x.subject.name === "example-package")!;
+  assert.equal(u.stages.usage.status, "unknown");
+  assert.match(u.stages.usage.reason, /unreviewed/);
+  assert.equal(u.disposition, "surfaced");
+});
+
+test("usage does not drop a direct dependency that another installed package requires", async () => {
+  const lock = readFileSync(new URL("../fixtures/deps-sole-direct/package-lock.json", import.meta.url), "utf8");
+  const shared = lock.replace('"example-leaf": "^1.0.0"', '"example-leaf": "^1.0.0", "example-package": "^1.2.0"');
+  const dir = mkdtempSync(join(tmpdir(), "zdh-deps-"));
+  try {
+    cpSync(fileURLToPath(new URL("../fixtures/deps-sole-direct", import.meta.url)), dir, { recursive: true });
+    writeFileSync(join(dir, "package-lock.json"), shared);
+    const overlay: Overlay = { ...example, id: "EXAMPLE-0001", packages: [{ ecosystem: "npm", name: "example-package" }], affected_symbols: [{ package: "example-package", symbol: "parseRequest", kind: "function" }] };
+    const f = (await scan({ path: dir, osv: stubOsv(), now, feed: verifiedFeed(), overlays: [overlay] })).findings.find((x) => x.subject.name === "example-package")!;
+    assert.equal(f.stages.usage.status, "unknown");
+    assert.equal(f.disposition, "surfaced");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
