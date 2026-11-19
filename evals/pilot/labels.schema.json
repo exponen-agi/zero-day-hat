@@ -1,0 +1,74 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/exponen-agi/zero-day-hat/evals/pilot/labels.schema.json",
+  "title": "Pilot repo labels",
+  "description": "Person-made labels for the findings of one pilot repository, read by `node packages/bench/src/cli.ts pilot`. One file per repository. packages/bench/src/pilot.ts checks the same rules by hand (no validator dependency in bench); a test keeps the two in step.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "repo", "findings"],
+  "$defs": {
+    "label": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["by", "label", "reason"],
+      "properties": {
+        "by": { "type": "string", "minLength": 1, "description": "Who labelled it. A handle, not an email." },
+        "label": { "enum": ["relevant", "safe_to_drop", "unsure"] },
+        "reason": { "type": "string", "minLength": 1, "description": "A short reason for the label." }
+      }
+    },
+    "tool": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["alerts"],
+      "properties": {
+        "version": { "type": "string", "minLength": 1, "description": "Tool version used for the count (NEXT.md N-08)." },
+        "alerts": { "type": "integer", "minimum": 0 },
+        "recorded_at": { "type": "string", "format": "date" }
+      }
+    }
+  },
+  "properties": {
+    "$comment": { "type": "string", "description": "Free-text note. Used to label example files." },
+    "schema_version": { "const": 1 },
+    "repo": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "commit", "lockfiles"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "commit": { "type": "string", "pattern": "^[0-9a-f]{7,40}$", "description": "The commit that was scanned and labelled." },
+        "lockfiles": { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1 }, "description": "Lockfile paths relative to the repository root." }
+      }
+    },
+    "baseline": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Optional. Alert counts from existing scanners on the same commit (NEXT.md N-08).",
+      "properties": {
+        "dependabot": { "$ref": "#/$defs/tool" },
+        "trivy": { "$ref": "#/$defs/tool" },
+        "grype": { "$ref": "#/$defs/tool" },
+        "osv_scanner": { "$ref": "#/$defs/tool" }
+      }
+    },
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["finding_id", "labels"],
+        "properties": {
+          "finding_id": { "type": "string", "minLength": 1, "description": "The finding `id` exactly as `zdh scan --json` prints it. Unique within the file." },
+          "labels": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 2,
+            "items": { "$ref": "#/$defs/label" },
+            "description": "Exactly two labellers, two different people. If they disagree, the runner counts the finding as unsure."
+          }
+        }
+      }
+    }
+  }
+}

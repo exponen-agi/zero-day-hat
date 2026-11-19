@@ -1,0 +1,64 @@
+{
+  "$comment": "EXAMPLE ONLY. A fake labels file for a fake repo, paired with evals/pilot/example.scan.json. Fake advisory IDs, fake packages, fake labellers. Not pilot data.",
+  "schema_version": 1,
+  "repo": {
+    "name": "example-org/example-repo",
+    "commit": "0000000000000000000000000000000000000000",
+    "lockfiles": ["package-lock.json"]
+  },
+  "baseline": {
+    "trivy": { "version": "0.0.0-example", "alerts": 6, "recorded_at": "2026-11-19" },
+    "osv_scanner": { "version": "0.0.0-example", "alerts": 7, "recorded_at": "2026-11-19" }
+  },
+  "findings": [
+    {
+      "finding_id": "EXAMPLE-0001:npm:example-a@1.0.0:package-lock.json",
+      "labels": [
+        { "by": "example-labeller-1", "label": "safe_to_drop", "reason": "EXAMPLE: the affected function is never called" },
+        { "by": "example-labeller-2", "label": "safe_to_drop", "reason": "EXAMPLE: agreed, no call site" }
+      ]
+    },
+    {
+      "finding_id": "EXAMPLE-0002:npm:example-b@2.0.0:package-lock.json",
+      "labels": [
+        { "by": "example-labeller-1", "label": "safe_to_drop", "reason": "EXAMPLE: installed version is not affected" },
+        { "by": "example-labeller-2", "label": "safe_to_drop", "reason": "EXAMPLE: agreed, version is outside the range" }
+      ]
+    },
+    {
+      "finding_id": "EXAMPLE-0003:npm:example-c@3.0.0:package-lock.json",
+      "labels": [
+        { "by": "example-labeller-1", "label": "safe_to_drop", "reason": "EXAMPLE: only reachable from a build script" },
+        { "by": "example-labeller-2", "label": "safe_to_drop", "reason": "EXAMPLE: agreed, build time only" }
+      ]
+    },
+    {
+      "finding_id": "EXAMPLE-0004:npm:example-d@1.1.0:package-lock.json",
+      "labels": [
+        { "by": "example-labeller-1", "label": "relevant", "reason": "EXAMPLE: parses untrusted request bodies" },
+        { "by": "example-labeller-2", "label": "relevant", "reason": "EXAMPLE: agreed, public endpoint" }
+      ]
+    },
+    {
+      "finding_id": "EXAMPLE-0005:npm:example-e@0.9.0:package-lock.json",
+      "labels": [
+        { "by": "example-labeller-1", "label": "safe_to_drop", "reason": "EXAMPLE: internal service only" },
+        { "by": "example-labeller-2", "label": "relevant", "reason": "EXAMPLE: the internal service takes partner uploads" }
+      ]
+    },
+    {
+      "finding_id": "EXAMPLE-0006:npm:example-f@4.0.0:package-lock.json",
+      "labels": [
+        { "by": "example-labeller-1", "label": "unsure", "reason": "EXAMPLE: dynamic import, could not trace it" },
+        { "by": "example-labeller-2", "label": "unsure", "reason": "EXAMPLE: same" }
+      ]
+    },
+    {
+      "finding_id": "EXAMPLE-0008:npm:example-h@1.0.0:package-lock.json",
+      "labels": [
+        { "by": "example-labeller-1", "label": "safe_to_drop", "reason": "EXAMPLE: package was removed after labelling" },
+        { "by": "example-labeller-2", "label": "safe_to_drop", "reason": "EXAMPLE: agreed" }
+      ]
+    }
+  ]
+}
