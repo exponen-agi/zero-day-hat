@@ -1,7 +1,7 @@
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -117,4 +117,153 @@ test("feed-status never claims a feed is verified, even when the cache holds a s
   assert.doesNotMatch(human.stdout, /signature verified: yes/i);
   const scanned = JSON.parse(run(["scan", repo, "--offline", "--json"], cache).stdout);
   assert.equal(scanned.feed, null);
+});
+
+// T039: explain and propose-fix read the last scan saved by `zdh scan` for the same repository.
+
+const fixRepo = join(fixtures, "fix-npm-direct");
+/** seededCache, plus the dev tool that only the fix-npm-direct fixture has. */
+function seededFixCache() {
+  const dir = seededCache();
+  const file = join(dir, "osv", "packages", "npm", "example-dev-tool.json");
+  writeFileSync(file, JSON.stringify({ fetched_at: new Date().toISOString(), data: [] }));
+  return dir;
+}
+const surfacedId = (stdout: string) => JSON.parse(stdout).findings.find((f: { disposition: string }) => f.disposition === "surfaced").id as string;
+
+test("scan saves its full result, dropped findings included, in the cache's scans folder", () => {
+  const cache = seededCache();
+  const r = run(["scan", repo, "--offline", "--json"], cache);
+  const files = readdirSync(join(cache, "scans"));
+  assert.equal(files.length, 1);
+  const stored = JSON.parse(readFileSync(join(cache, "scans", files[0]!), "utf8"));
+  assert.equal(stored.repo, repo);
+  assert.deepEqual(stored.result, JSON.parse(r.stdout));
+  assert.ok(stored.result.findings.some((f: { disposition: string }) => f.disposition === "dropped"));
+});
+
+test("explain: stages, limits and advisory fields of a finding from the last scan, exit 0", () => {
+  const cache = seededCache();
+  const id = surfacedId(run(["scan", repo, "--offline", "--json"], cache).stdout);
+  const r = run(["explain", id, repo], cache);
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /^EXAMPLE-0001 npm example-package@1\.2\.3 \(package-lock\.json\): surfaced/);
+  assert.match(r.stdout, /severity: HIGH/);
+  assert.match(r.stdout, /match: pass, /);
+  assert.match(r.stdout, /limits:\n {2}- usage was skipped: /);
+
+  const json = run(["explain", id, repo, "--json"], cache);
+  assert.equal(json.status, 0, json.stderr);
+  const e = JSON.parse(json.stdout);
+  assert.equal(e.finding_id, id);
+  assert.equal(e.advisory.id, "EXAMPLE-0001");
+  assert.deepEqual(e.stages.map((s: { name: string }) => s.name), ["match", "usage", "exposure"]);
+  assert.equal(e.limits.length, 2);
+});
+
+test("propose-fix: prints the diff and test plan, says nothing was changed, exit 0", () => {
+  const cache = seededFixCache();
+  const id = surfacedId(run(["scan", fixRepo, "--offline", "--json"], cache).stdout);
+  const r = run(["propose-fix", id, fixRepo], cache);
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /^kind: dependency_bump/m);
+  assert.match(r.stdout, /^-    "example-package": "\^1\.2\.0"$/m);
+  assert.match(r.stdout, /^\+    "example-package": "\^1\.2\.4"$/m);
+  assert.match(r.stdout, /test plan:\n {2}- /);
+  assert.match(r.stdout, /Nothing was changed\. Applying a fix needs your approval \(v0\.3\)\.\n$/);
+
+  const json = run(["propose-fix", id, fixRepo, "--json"], cache);
+  assert.equal(json.status, 0, json.stderr);
+  const p = JSON.parse(json.stdout);
+  assert.equal(p.finding_id, id);
+  assert.equal(p.kind, "dependency_bump");
+  assert.equal(p.requires_approval, true);
+  assert.match(json.stderr, /Nothing was changed\./);
+});
+
+test("propose-fix with no known fix: kind none and the mitigations, still exit 0", () => {
+  const cache = seededCache();
+  run(["scan", repo, "--offline"], cache);
+  // repo-example has no package.json, so example-package cannot be bumped by a manifest edit.
+  const id = "EXAMPLE-0001:npm:example-package@1.2.3:package-lock.json";
+  const r = run(["propose-fix", id, repo], cache);
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /^kind: none/m);
+  assert.match(r.stdout, /upgrade example-package to >= 1\.2\.4, then regenerate the lockfile/);
+  assert.match(r.stdout, /Nothing was changed\./);
+});
+
+test("explain and propose-fix: exit 2 and 'run zdh scan first' with no saved scan or an unknown ID", () => {
+  const cache = seededCache();
+  for (const command of ["explain", "propose-fix"]) {
+    const none = run([command, "EXAMPLE-0001:npm:example-package@1.2.3:package-lock.json", repo], cache);
+    assert.equal(none.status, 2, command);
+    assert.match(none.stderr, /run zdh scan first/);
+  }
+  run(["scan", repo, "--offline"], cache);
+  for (const command of ["explain", "propose-fix"]) {
+    const unknown = run([command, "EXAMPLE-9999:npm:nope@0.0.0", repo], cache);
+    assert.equal(unknown.status, 2, command);
+    assert.match(unknown.stderr, /EXAMPLE-9999.*run zdh scan first|run zdh scan first.*EXAMPLE-9999/);
+    const missing = run([command], cache);
+    assert.equal(missing.status, 2, command);
+    assert.match(missing.stderr, /Usage/);
+  }
+});
+
+// feed-update. --from-dir only: the download path is covered by downloadFeed's stub-fetch unit
+// tests, and these tests never touch the network.
+
+/** The files of a fixture release, with a placeholder signature, in a fresh directory. */
+function releaseDir() {
+  const dir = mkdtempSync(join(tmpdir(), "zdh-cli-release-"));
+  made.push(dir);
+  cpSync(join(fixtures, "feed-good"), dir, { recursive: true });
+  writeFileSync(join(dir, "manifest.json.sigstore.json"), "{}");
+  return dir;
+}
+const storedFiles = (cache: string) => {
+  const dir = join(cache, "feed", "verified");
+  return existsSync(dir) ? readdirSync(dir).sort().map((f) => [f, readFileSync(join(dir, f), "utf8")]) : null;
+};
+const leftovers = (cache: string) => (existsSync(join(cache, "feed")) ? readdirSync(join(cache, "feed")).filter((f) => f.startsWith("download-")) : []);
+
+test("feed-update --from-dir: the release is refused (no verifier in this build), exit 2, nothing stored or left behind", () => {
+  const cache = seededCache();
+  const r = run(["feed-update", "--from-dir", releaseDir()], cache);
+  assert.equal(r.status, 2, r.stderr);
+  assert.match(r.stdout, /^feed: none in use$/m);
+  assert.match(r.stdout, /^signature verified: no$/m);
+  assert.match(r.stdout, /^failure: .*signature verification is not available in this build/m);
+  assert.equal(storedFiles(cache), null);
+  assert.deepEqual(leftovers(cache), []);
+});
+
+test("feed-update --from-dir --json: a stored bundle stays exactly as it was, and is not called verified", async () => {
+  const cache = seededCache();
+  const stub = { verify: async () => ({ ok: true, signer: "stub-signer", reason: "" }) };
+  await loadFeed({ candidateDir: releaseDir(), cacheDir: cache, verifier: stub, maxAgeHours: 48, engineVersion: "0.0.0" });
+  const before = storedFiles(cache);
+  assert.notEqual(before, null);
+  const r = run(["feed-update", "--json", "--from-dir", releaseDir()], cache);
+  assert.equal(r.status, 2, r.stderr);
+  const status = JSON.parse(r.stdout);
+  assert.equal(status.signature_verified, false);
+  assert.match(status.failure, /signature verification is not available in this build/);
+  assert.deepEqual(storedFiles(cache), before);
+  assert.deepEqual(leftovers(cache), []);
+});
+
+test("feed-update: --tag with --from-dir, or a directory without a release, exits 2 with a message", () => {
+  const cache = seededCache();
+  const both = run(["feed-update", "--tag", "v0.1.0", "--from-dir", releaseDir()], cache);
+  assert.equal(both.status, 2);
+  assert.match(both.stderr, /--tag and --from-dir/);
+  const empty = mkdtempSync(join(tmpdir(), "zdh-cli-release-"));
+  made.push(empty);
+  const missing = run(["feed-update", "--from-dir", empty], cache);
+  assert.equal(missing.status, 2);
+  assert.match(missing.stderr, /manifest\.json is missing/);
+  assert.deepEqual(leftovers(cache), []);
+  for (const args of [["scan", repo, "--tag", "latest"], ["feed-update", "extra"]]) assert.equal(run(args, cache).status, 2, args.join(" "));
 });

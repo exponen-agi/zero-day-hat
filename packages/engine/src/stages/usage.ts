@@ -64,7 +64,8 @@ export interface UsageInput {
   subject: Pick<Subject, "ecosystem" | "name">;
   /**
    * From the fingerprint. `required_by_others` says whether another installed package also
-   * depends on this one. The fingerprint does not carry it yet, and without it there is no drop.
+   * depends on this one; scan.ts fills it from the npm lockfile's dependents. Without it there
+   * is no drop.
    */
   dependency?: { direct: boolean; required_by_others?: boolean };
   repo?: RepoFiles;
@@ -191,6 +192,11 @@ export function checkUsage({ overlay, subject, dependency, repo }: UsageInput): 
     }
     const at = mention.exec(searched);
     if (at) return unknown(`${name} is not imported, but ${path} names it (it may be loaded by name or run as a command)`);
+  }
+  // A repository whose code is in another language (npm for build tooling in a Go project), or in
+  // file types this stage does not read, imports nothing it could see.
+  if (!repo.files.some((f) => source.test(f.path))) {
+    return unknown(`no ${ecosystem} source files were found in the repository, so the absence of an import of ${name} proves nothing`);
   }
   return {
     status: "drop",

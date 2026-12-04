@@ -50,10 +50,14 @@ export async function scan(options: ScanOptions): Promise<ScanResult> {
   const warnings: string[] = [];
 
   let fingerprint = options.fingerprint;
+  // Whether another installed package requires each npm dependency. Only known from the lockfiles,
+  // so a fingerprint given by the caller leaves it unknown and usage cannot drop.
+  let requiredByOthers: Map<Dependency, boolean> | undefined;
   const root = fingerprint ? undefined : (options.path ?? process.cwd());
   if (!fingerprint) {
     const built = buildFingerprint(root!, { now });
     fingerprint = built.fingerprint;
+    requiredByOthers = built.requiredByOthers;
     warnings.push(...built.problems.map((p) => `${p.file}: ${p.message}`));
   } else if (fingerprint.dependencies.length === 0) {
     warnings.push("No supported ecosystem: the fingerprint lists no dependency. Nothing was checked, so this is not a clean result.");
@@ -110,7 +114,7 @@ export async function scan(options: ScanOptions): Promise<ScanResult> {
             used: true,
             reviewed: isReviewed(overlay),
             overlay_id: overlay.id,
-            usage: checkUsage({ overlay, subject, dependency: dep, repo }),
+            usage: checkUsage({ overlay, subject, dependency: { direct: dep.direct, required_by_others: requiredByOthers?.get(dep) }, repo }),
             exposure: checkExposure(overlay, context),
             exploit_status: overlay.exploit_status,
             feed_version: feed!.version!,

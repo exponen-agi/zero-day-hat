@@ -91,6 +91,7 @@ Turn a vague ask into something verifiable, then loop until verified.
 | Replay benchmark (calls OSV, cached) | `npm run replay` |
 | Check the replay dataset against OSV | `npm run replay:verify` |
 | Scan a repository (calls OSV, cached) | `npm run zdh -- scan <path>` |
+| Run the MCP server (stdio) | `npx zdh-mcp` (or `node packages/mcp-server/src/server.ts`), started in the repository to scan |
 
 Pipeline commands arrive with the first Python package. Add them here when they exist, not
 before.

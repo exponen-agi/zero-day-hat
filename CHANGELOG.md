@@ -8,6 +8,18 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- `zdh-mcp`: an MCP server over stdio with `scan`, `explain_finding`, `propose_fix` and
+  `feed_status`. `scan` supports `include_dropped`.
+- `zdh explain` and `zdh propose-fix`. `zdh scan` saves its result so findings can be looked up
+  by ID. `propose-fix` only proposes: it never writes, runs a command or contacts a host.
+- `zdh feed-update` downloads a feed release from GitHub, or imports one from a folder for
+  air-gapped sites. A feed older than the last verified one is refused.
+- The usage stage can drop a direct npm dependency that nothing requires and nothing imports,
+  when a reviewed overlay says where the bug is. It never drops when the repository has no
+  source files in that language.
+- `evals/pilot/` and `node packages/bench/src/cli.ts pilot`: the labels format and the runner for
+  the pilot measurement.
+
 - `zdh scan [path]` and `zdh feed-status`: the full scan runs the fingerprint, match, overlay
   join, usage, exposure and disposition stages. Without a verified feed it runs match only and
   says so.

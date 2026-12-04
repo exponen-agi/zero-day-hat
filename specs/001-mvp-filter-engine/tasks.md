@@ -20,7 +20,7 @@
 ## Phase 2: Foundational
 
 - [x] T004 Resolve [NEEDS CLARIFICATION] items FR-013, FR-014, FR-016 or record the v0.1 defaults in spec.md
-- [ ] T005 Verify OSV access method, library choices and MCP SDK per research.md, update research.md
+- [x] T005 Verify OSV access method, library choices and MCP SDK per research.md, update research.md
 - [ ] T006 [P] Define TypeScript types generated from `schemas/*.schema.json` in `packages/engine/src/types/`
 - [x] T007 ~~Implement finding and stage model with mandatory drop reasons in `packages/engine/src/findings.ts`~~
 
@@ -64,32 +64,33 @@ done, see research.md. `packages/engine/src/scan.ts` is stage 1 only and is not 
   T044 adds the library
 - [x] T025 [US2] ~~Bundle loader with last-good fallback in `packages/engine/src/feed/load.ts`~~
 - [x] T026 [US2] ~~`feed_status` in engine and CLI~~
-- [ ] T027 [P] [US2] Contract test: a manifest built by the feed repo's `scripts/build_bundle.py` validates against `schemas/bundle-manifest.schema.json` and passes `checkBundle`
+- [x] T027 [P] [US2] Contract test: a manifest built by the feed repo's `scripts/build_bundle.py` validates against `schemas/bundle-manifest.schema.json` and passes `checkBundle`. It skips in CI
+  while the feed repo is private, because CI cannot check it out
 - [x] T028 [US2] ~~Staleness warning in scan output~~
-- [ ] T040 [US2] Feed download from GitHub release assets, with an offline copy-in path for air-gapped sites. Test first
+- [x] T040 [US2] Feed download from GitHub release assets, with an offline copy-in path for air-gapped sites. Test first
 - [x] T041 [US2] ~~Overlay validation against `schemas/overlay.schema.json` at load; invalid overlays are refused and logged. Test first~~
-- [ ] T043 [US2] Refuse a feed older than the last verified one (rollback protection). Test first
+- [x] T043 [US2] Refuse a feed older than the last verified one (rollback protection). Test first
 - [ ] T044 [US2] Decide and add the Sigstore verification dependency (options in research.md). Test first
 
 ## Phase 5: User Story 3 - Explain and propose fix (P2)
 
-- [ ] T029 [P] [US3] Test: `propose_fix` leaves working tree byte-identical in `packages/engine/tests/integration/propose-fix.test.ts`
-- [ ] T030 [P] [US3] `explain_finding` in `packages/engine/src/explain.ts`
-- [ ] T031 [US3] `propose_fix` for dependency bumps in `packages/engine/src/fix/propose.ts`
+- [x] T029 [P] [US3] Test: `propose_fix` leaves working tree byte-identical in `packages/engine/tests/integration/propose-fix.test.ts`
+- [x] T030 [P] [US3] `explain_finding` in `packages/engine/src/explain.ts`
+- [x] T031 [US3] `propose_fix` for dependency bumps in `packages/engine/src/fix/propose.ts`
 - [ ] T032 [US3] Optional LLM triage of survivors with cache in `packages/engine/src/llm/` (works when disabled)
-- [ ] T039 [US3] CLI commands for `explain_finding` and `propose_fix` in `packages/cli/`. Test first
+- [x] T039 [US3] CLI commands for `explain_finding` and `propose_fix` in `packages/cli/`. Test first
 
 ## Phase 6: User Story 4 - MCP server and skill (P3)
 
-- [ ] T033 [P] [US4] Contract tests for the four tools against `contracts/mcp-tools.md` in `packages/mcp-server/tests/`
-- [ ] T034 [US4] MCP server registering the four tools in `packages/mcp-server/src/`
+- [x] T033 [P] [US4] Contract tests for the four tools against `contracts/mcp-tools.md` in `packages/mcp-server/tests/`
+- [x] T034 [US4] MCP server registering the four tools in `packages/mcp-server/src/`
 - [ ] T035 [US4] Run the skill's scheduled prompt by hand against a fixture and record the output
-- [ ] T036 [P] [US4] Keep `skills/zero-day-hat/` passing `node scripts/check-skills.js skills --strict`
+- [x] T036 [P] [US4] Keep `skills/zero-day-hat/` passing `node scripts/check-skills.js skills --strict`
 
 ## Phase 7: Polish and validation
 
 - [ ] T037 [P] Update `AGENTS.md` build and test commands, `CHANGELOG.md`
-- [ ] T042 Define the real-repo drop-rate dataset format for FR-011 in `evals/`. Test first
+- [x] T042 Define the real-repo drop-rate dataset format for FR-011 in `evals/`. Test first
 - [ ] T038 Run the quickstart validation and 5 to 10 real-repo labelling run, record the go or stop decision against INTENT.md criteria
 
 ## Dependencies and Order

@@ -1,7 +1,7 @@
 # Next steps
 
 > **Resume here.** This is the ordered list of what to do next, with the reasoning.
-> Last updated 2026-11-18. It owns "what is next". Milestones and exit criteria are in
+> Last updated 2026-11-19. It owns "what is next". Milestones and exit criteria are in
 > [`ROADMAP.md`](../ROADMAP.md), implementation tasks are in
 > [`specs/001-mvp-filter-engine/tasks.md`](../specs/001-mvp-filter-engine/tasks.md), and
 > product intent is in [`INTENT.md`](INTENT.md). Feed repo steps are in
@@ -41,7 +41,7 @@
 | ID | Task | Why | Done when |
 | :-- | :-- | :-- | :-- |
 | N-06 | **Waiting on you.** Decide the license for overlays. The terms of each source were read on 2026-11-14 and are in the feed repo's `NOTICE`. Recommendation: CC BY 4.0 for the data (`overlays/`, `rules/`, `watchlist/`), MIT for scripts, because the main inputs (GHSA, PyPA) are CC BY 4.0. Keeping MIT for everything is the simpler alternative. This is not legal advice | The feed is published data, and attribution duties differ by source | The decision is in the feed repo's `GOVERNANCE.md`, and `LICENSE`, `NOTICE` and the README agree with it |
-| N-07 | Pick 5 to 10 pilot repos with the owners' permission and define the labelling protocol | The go or stop decision needs real repos, and "safe to drop" must be defined before measuring | A table of repos, and a written rule for what counts as a correct drop, checked by two people |
+| N-07 | Pick 5 to 10 pilot repos with the owners' permission and define the labelling protocol. The labels format and the runner exist (`evals/pilot/README.md`). Decide in the protocol: do findings dropped at the version match count toward the safe-to-drop rate? Other scanners do not report them either, so counting them inflates the number that decides go or stop. Also decide whether every finding needs two labellers or only the written rule | The go or stop decision needs real repos, and "safe to drop" must be defined before measuring | A table of repos, and a written rule for what counts as a correct drop, checked by two people |
 | N-08 | Record baseline output of Dependabot, Trivy, Grype and OSV-Scanner on each pilot repo | Noise reduction means nothing without a baseline | Baseline alert counts per repo are stored with the tool versions used |
 | N-09 | **Done 2026-11-14.** Node 22.18 or newer runs the TypeScript sources directly, with the Node test runner and `tsc` for type checks | Task T001 needs it | The choice and the reason are in `plan.md` |
 
@@ -64,19 +64,20 @@ Work in this order. Each step is one fresh session or subagent, and one small PR
 
 1. ~~`/speckit-clarify` and `/speckit-analyze` on the spec.~~ Done 2026-11-18: a read-only
    review whose fixes are in the spec, plan, data model and contract.
-2. ~~Setup and foundational tasks: T001 to T004, T007.~~ Still open: T005 (MCP SDK) and T006
-   (generated types).
+2. ~~Setup and foundational tasks: T001 to T005, T007.~~ Still open: T006 (generated types).
 3. ~~User story 1, scan and filter: T008 to T022.~~ Done 2026-11-18. `zdh scan` works.
-4. User story 2, feed trust: ~~T023, T025, T026, T028~~ done 2026-11-18. Still open: T024 and
-   T027. Signature checking
+4. User story 2, feed trust: ~~T023, T025, T026, T028~~ done 2026-11-18, ~~T027, T040, T043~~
+   done 2026-11-19 (`zdh feed-update` downloads or imports a release). Still open: T024. Signature
+   checking
    waits on **your choice of Sigstore library (T044)**: `@sigstore/verify` with a pinned trust
    root (about 4 packages, works offline, recommended) or `sigstore` (about 43 packages, fetches
    its trust root from a new host). Either raises the Node minimum to 22.22.2.
-5. User story 4, MCP server and skill: T033 to T036. Do this before user story 3 because the
-   server is what users touch. The spec's priority order allows it, and `explain_finding`
-   can follow.
-6. User story 3, explain and propose fix: T029 to T032. `propose_fix` must leave the working
-   tree byte-identical.
+5. User story 4, MCP server and skill: ~~T033, T034, T036~~ done 2026-11-19 (`zdh-mcp`). Still
+   open: T035, the scheduled prompt run by hand. **Decide first:** the skill stops when the feed
+   is not verified, and this build never verifies one, so the run always stops at step 1. Keep
+   that rule, or report the failure and continue with a match-only scan?
+6. User story 3, explain and propose fix: ~~T029 to T031, T039~~ done 2026-11-19 (`zdh explain`,
+   `zdh propose-fix`). Still open: T032, the optional LLM triage.
 7. Polish and validation: T037 and T038. T037 updates the commands table in `AGENTS.md`.
 
 Quality gates to use while building:
@@ -170,10 +171,14 @@ The learning loop is the last milestone, so none of this blocks v0.1.
 - **Decision needed: OSV lookups and the constitution.** Principle II allows only the feed
   download and LLM calls, but the engine sends package names (never versions or paths) to
   api.osv.dev. Either amend principle II to allow it, or find another advisory source.
-- In a real scan only the match stage drops today. Usage needs to know whether another package
-  requires a dependency, which the fingerprint does not record yet, and exposure never drops.
+- **Decision needed: the feed repo is private.** CI cannot check it out, so the feed contract
+  test (T027) skips there, and `zdh feed-update` cannot download a release for anyone not signed
+  in to GitHub. The feed is meant to be published data: make the repo public, or give CI a read
+  token and accept that downloads need credentials.
+- The usage stage can drop only a direct npm dependency that no other installed package requires
+  and that no source file imports, from a reviewed overlay. No overlay is reviewed yet, and Python
+  dependencies never drop at usage. Exposure never drops.
 - Scanning a repository also scans its test fixtures, so fake package names reach OSV.
-- `include_dropped` from the MCP contract is not implemented: dropped findings are always returned.
 - Engine types are hand-written to mirror the schemas (T006 will generate them).
 
 ## Tooling provenance

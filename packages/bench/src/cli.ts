@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 import { readFileSync } from "node:fs";
-import { basename, join } from "node:path";
+import { basename, join, resolve } from "node:path";
 import { cacheDir, createOsvClient, parseNpmLockfile, scan } from "@zero-day-hat/engine";
+import { formatPilot, parseLabels, runPilot, type SavedScan } from "./pilot.ts";
 import { osvQueryApi, runReplay, verifyAgainstOsv, type ReplayCase } from "./replay.ts";
 
 const USAGE = `Usage:
@@ -9,12 +10,16 @@ const USAGE = `Usage:
   verify <dataset.json>                        check the dataset itself against the OSV query API
   stage1 <package-lock.json> [--offline] [--json]
                                                stage-1 counts for one npm lockfile
+  pilot <labels.json> (--scan <saved scan.json> | --repo <path>) [--offline] [--json]
+                                               join person-made labels to findings (SC-002, SC-003);
+                                               exit 1 if a finding labelled relevant was dropped.
+                                               --repo scans live, match only (no feed)
 
 OSV responses are cached under <cache>/osv, where <cache> is $ZDH_CACHE_DIR or the OS cache
 directory plus zero-day-hat (on Linux ~/.cache/zero-day-hat).`;
 
 const [command, file, ...flags] = process.argv.slice(2);
-if (!command || !file || !["replay", "verify", "stage1"].includes(command)) {
+if (!command || !file || !["replay", "verify", "stage1", "pilot"].includes(command)) {
   console.error(USAGE);
   process.exit(2);
 }
@@ -27,6 +32,45 @@ const loadCases = () => {
   const data = JSON.parse(readFileSync(file, "utf8"));
   return { cases: (Array.isArray(data) ? data : data.cases) as ReplayCase[], threshold: (data.threshold ?? 1) as number };
 };
+
+if (command === "pilot") {
+  const option = (name: string) => (flags.includes(name) ? flags[flags.indexOf(name) + 1] : undefined);
+  const savedScan = option("--scan");
+  const repo = option("--repo");
+  let labels;
+  try {
+    labels = parseLabels(JSON.parse(readFileSync(file, "utf8")));
+  } catch (err) {
+    console.error(`pilot: ${file}: ${(err as Error).message}`);
+    process.exit(2);
+  }
+  if (!savedScan === !repo) {
+    console.error(`pilot: give exactly one of --scan <saved scan.json> or --repo <path>\n\n${USAGE}`);
+    process.exit(2);
+  }
+  // A crash would exit 1, which here means "SC-003 failed". Bad input must exit 2 instead.
+  let result: SavedScan & { warnings?: string[] };
+  try {
+    result = savedScan ? JSON.parse(readFileSync(savedScan, "utf8")) : await scan({ path: resolve(repo!), osv });
+  } catch (err) {
+    console.error(`pilot: ${savedScan ?? repo}: ${(err as Error).message}`);
+    process.exit(2);
+  }
+  const isFinding = (f: SavedScan["findings"][number]) =>
+    typeof f?.id === "string" && ["surfaced", "watch", "dropped"].includes(f.disposition) && typeof f.stages === "object";
+  if (!Array.isArray(result?.findings) || !result.findings.every(isFinding)) {
+    console.error(`pilot: ${savedScan ?? repo}: not a scan result (needs "findings" with id, disposition and stages); save the output of \`zdh scan --json\``);
+    process.exit(2);
+  }
+  const report = runPilot(labels, result);
+  if (json) console.log(JSON.stringify(report, null, 2));
+  else {
+    const reasons = new Map(result.findings.map((f) => [f.id, f.reason]));
+    for (const line of formatPilot(labels, report, (id) => reasons.get(id) ?? "")) console.log(line);
+    for (const w of result.warnings ?? []) console.log(`warning: ${w}`);
+  }
+  process.exit(report.sc003_failed ? 1 : 0);
+}
 
 if (command === "verify") {
   const { cases } = loadCases();

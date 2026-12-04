@@ -1,0 +1,280 @@
+{
+  "$comment": "EXAMPLE ONLY. A fake saved scan (the shape of `zdh scan --json`) for evals/pilot/example.labels.json. Fake advisories, fake packages. Not pilot data.",
+  "feed": {
+    "version": "EXAMPLE",
+    "signature_verified": true,
+    "age_hours": 1
+  },
+  "findings": [
+    {
+      "schema_version": 1,
+      "id": "EXAMPLE-0001:npm:example-a@1.0.0:package-lock.json",
+      "advisory": {
+        "id": "EXAMPLE-0001",
+        "aliases": [],
+        "severity": "",
+        "source": "OSV"
+      },
+      "subject": {
+        "ecosystem": "npm",
+        "name": "example-a",
+        "version": "1.0.0",
+        "location": "package-lock.json"
+      },
+      "stages": {
+        "match": {
+          "status": "pass",
+          "reason": "EXAMPLE: installed version is in the affected range"
+        },
+        "usage": {
+          "status": "drop",
+          "reason": "EXAMPLE: the vulnerable symbol is never imported"
+        },
+        "exposure": {
+          "status": "skipped",
+          "reason": "EXAMPLE: not run after a drop"
+        }
+      },
+      "disposition": "dropped",
+      "reason": "EXAMPLE: dropped at usage",
+      "overlay": {
+        "used": true,
+        "feed_version": "EXAMPLE"
+      },
+      "proposed_fix": null,
+      "created": "2026-11-19T00:00:00.000Z"
+    },
+    {
+      "schema_version": 1,
+      "id": "EXAMPLE-0002:npm:example-b@2.0.0:package-lock.json",
+      "advisory": {
+        "id": "EXAMPLE-0002",
+        "aliases": [],
+        "severity": "",
+        "source": "OSV"
+      },
+      "subject": {
+        "ecosystem": "npm",
+        "name": "example-b",
+        "version": "2.0.0",
+        "location": "package-lock.json"
+      },
+      "stages": {
+        "match": {
+          "status": "drop",
+          "reason": "EXAMPLE: installed version is outside the affected range"
+        },
+        "usage": {
+          "status": "skipped",
+          "reason": "EXAMPLE: not run, because match dropped this advisory"
+        },
+        "exposure": {
+          "status": "skipped",
+          "reason": "EXAMPLE: not run, because match dropped this advisory"
+        }
+      },
+      "disposition": "dropped",
+      "reason": "EXAMPLE: dropped at match",
+      "overlay": {
+        "used": false
+      },
+      "proposed_fix": null,
+      "created": "2026-11-19T00:00:00.000Z"
+    },
+    {
+      "schema_version": 1,
+      "id": "EXAMPLE-0003:npm:example-c@3.0.0:package-lock.json",
+      "advisory": {
+        "id": "EXAMPLE-0003",
+        "aliases": [],
+        "severity": "",
+        "source": "OSV"
+      },
+      "subject": {
+        "ecosystem": "npm",
+        "name": "example-c",
+        "version": "3.0.0",
+        "location": "package-lock.json"
+      },
+      "stages": {
+        "match": {
+          "status": "pass",
+          "reason": "EXAMPLE: installed version is in the affected range"
+        },
+        "usage": {
+          "status": "pass",
+          "reason": "EXAMPLE: the vulnerable symbol is imported"
+        },
+        "exposure": {
+          "status": "unknown",
+          "reason": "EXAMPLE: no exposure context"
+        }
+      },
+      "disposition": "surfaced",
+      "reason": "EXAMPLE: surfaced",
+      "overlay": {
+        "used": true,
+        "feed_version": "EXAMPLE"
+      },
+      "proposed_fix": null,
+      "created": "2026-11-19T00:00:00.000Z"
+    },
+    {
+      "schema_version": 1,
+      "id": "EXAMPLE-0004:npm:example-d@1.1.0:package-lock.json",
+      "advisory": {
+        "id": "EXAMPLE-0004",
+        "aliases": [],
+        "severity": "",
+        "source": "OSV"
+      },
+      "subject": {
+        "ecosystem": "npm",
+        "name": "example-d",
+        "version": "1.1.0",
+        "location": "package-lock.json"
+      },
+      "stages": {
+        "match": {
+          "status": "pass",
+          "reason": "EXAMPLE: installed version is in the affected range"
+        },
+        "usage": {
+          "status": "pass",
+          "reason": "EXAMPLE: the vulnerable symbol is imported"
+        },
+        "exposure": {
+          "status": "pass",
+          "reason": "EXAMPLE: reachable from the public HTTP handler"
+        }
+      },
+      "disposition": "surfaced",
+      "reason": "EXAMPLE: surfaced",
+      "overlay": {
+        "used": true,
+        "feed_version": "EXAMPLE"
+      },
+      "proposed_fix": null,
+      "created": "2026-11-19T00:00:00.000Z"
+    },
+    {
+      "schema_version": 1,
+      "id": "EXAMPLE-0005:npm:example-e@0.9.0:package-lock.json",
+      "advisory": {
+        "id": "EXAMPLE-0005",
+        "aliases": [],
+        "severity": "",
+        "source": "OSV"
+      },
+      "subject": {
+        "ecosystem": "npm",
+        "name": "example-e",
+        "version": "0.9.0",
+        "location": "package-lock.json"
+      },
+      "stages": {
+        "match": {
+          "status": "pass",
+          "reason": "EXAMPLE: installed version is in the affected range"
+        },
+        "usage": {
+          "status": "pass",
+          "reason": "EXAMPLE: the vulnerable symbol is imported"
+        },
+        "exposure": {
+          "status": "drop",
+          "reason": "EXAMPLE: the service is not exposed to the internet"
+        }
+      },
+      "disposition": "dropped",
+      "reason": "EXAMPLE: dropped at exposure",
+      "overlay": {
+        "used": true,
+        "feed_version": "EXAMPLE"
+      },
+      "proposed_fix": null,
+      "created": "2026-11-19T00:00:00.000Z"
+    },
+    {
+      "schema_version": 1,
+      "id": "EXAMPLE-0006:npm:example-f@4.0.0:package-lock.json",
+      "advisory": {
+        "id": "EXAMPLE-0006",
+        "aliases": [],
+        "severity": "",
+        "source": "OSV"
+      },
+      "subject": {
+        "ecosystem": "npm",
+        "name": "example-f",
+        "version": "4.0.0",
+        "location": "package-lock.json"
+      },
+      "stages": {
+        "match": {
+          "status": "pass",
+          "reason": "EXAMPLE: installed version is in the affected range"
+        },
+        "usage": {
+          "status": "unknown",
+          "reason": "EXAMPLE: dynamic import, cannot tell"
+        },
+        "exposure": {
+          "status": "unknown",
+          "reason": "EXAMPLE: no exposure context"
+        }
+      },
+      "disposition": "watch",
+      "reason": "EXAMPLE: watch",
+      "overlay": {
+        "used": true,
+        "feed_version": "EXAMPLE"
+      },
+      "proposed_fix": null,
+      "created": "2026-11-19T00:00:00.000Z"
+    },
+    {
+      "schema_version": 1,
+      "id": "EXAMPLE-0007:npm:example-g@5.0.0:package-lock.json",
+      "advisory": {
+        "id": "EXAMPLE-0007",
+        "aliases": [],
+        "severity": "",
+        "source": "OSV"
+      },
+      "subject": {
+        "ecosystem": "npm",
+        "name": "example-g",
+        "version": "5.0.0",
+        "location": "package-lock.json"
+      },
+      "stages": {
+        "match": {
+          "status": "pass",
+          "reason": "EXAMPLE: installed version is in the affected range"
+        },
+        "usage": {
+          "status": "skipped",
+          "reason": "EXAMPLE: no overlay for this advisory"
+        },
+        "exposure": {
+          "status": "skipped",
+          "reason": "EXAMPLE: no overlay for this advisory"
+        }
+      },
+      "disposition": "surfaced",
+      "reason": "EXAMPLE: surfaced, match only",
+      "overlay": {
+        "used": false
+      },
+      "proposed_fix": null,
+      "created": "2026-11-19T00:00:00.000Z"
+    }
+  ],
+  "summary": {
+    "surfaced": 3,
+    "watch": 1,
+    "dropped": 3
+  },
+  "warnings": []
+}

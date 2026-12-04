@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { readNpmLockfile } from "../../src/fingerprint/npm.ts";
 import { checkUsage, readRepo } from "../../src/stages/usage.ts";
 import type { Overlay } from "../../src/types.ts";
 
@@ -109,7 +110,23 @@ test("unknown: the package is named outside an import (npm script, config, shell
   assert.equal(run({ "Dockerfile": 'CMD ["npx", "example-web-lib"]\n' }).status, "unknown");
   assert.equal(run({ ".example-rc.yml": "plugins:\n  - example-web-lib\n" }).status, "unknown");
   // Being declared in a manifest or lockfile is not a use.
-  assert.equal(run({ "package-lock.json": '{"packages":{"node_modules/example-web-lib":{}}}' }).status, "drop");
+  assert.equal(run({ "package-lock.json": '{"packages":{"node_modules/example-web-lib":{}}}', "src/app.js": "console.log(1);\n" }).status, "drop");
+});
+
+test("unknown: no source file of the ecosystem's language at all, so a missing import proves nothing", () => {
+  // npm used only for build tooling, in a repository whose code is Go (or in files the stage does not read).
+  const cases: Record<string, string>[] = [{ "main.go": "package main\n" }, {}, { "src/App.java": "class App {}\n", "README.md": "Run make.\n" }];
+  for (const files of cases) {
+    const r = run(files);
+    assert.equal(r.status, "unknown", JSON.stringify(files));
+    assert.match(r.reason, /no npm source files were found/);
+  }
+  const py = runPy({ "main.go": "package main\n", "src/app.js": "console.log(1);\n" }, pyFn("example_yaml.loader", "module"));
+  assert.equal(py.status, "unknown");
+  assert.match(py.reason, /no PyPI source files were found/);
+  // package.json scripts are still searched first, and name the file that mentions the package.
+  const scripts = JSON.stringify({ devDependencies: { "example-web-lib": "1" }, scripts: { build: "example-web-lib build" } });
+  assert.match(run({ "package.json": scripts, "main.go": "package main\n" }).reason, /package\.json names it/);
 });
 
 test("unknown: a source file that could not be read in full, or a symlink", () => {
@@ -175,4 +192,55 @@ test("PyPI unknown: parent package imported but not the affected module; dynamic
 
 test("the scan reads files and nothing else: every result has a reason", () => {
   for (const r of [run({}), run({ "a.js": "x" }, null), runPy({}, pyFn("load"))]) assert.ok(r.reason.length > 0);
+});
+
+// The lockfile's dependents decide `required_by_others` (fingerprint/npm.ts). Fake packages only.
+const reviewed: Overlay = {
+  ...example,
+  provenance: { drafted_by: "human", reviewed_by: ["example-reviewer"], reviewed_on: "2026-11-07" },
+  affected_symbols: [fn("parseRequest"), fn("example-web-lib/parser", "module")],
+};
+const fromLock = (packages: Record<string, unknown>, files: Record<string, string> = { "src/app.js": "console.log(1);\n" }) => {
+  const lock = readNpmLockfile(JSON.stringify({ lockfileVersion: 3, packages }), "package-lock.json");
+  const dep = lock.dependencies.find((d) => d.name === "example-web-lib" && d.direct)!;
+  const dependency = { direct: dep.direct, required_by_others: lock.requiredByOthers.get(dep) };
+  return checkUsage({ overlay: reviewed, subject: npm, dependency, repo: readRepo(repo({ "package.json": PKG_JSON, ...files })) });
+};
+const LOCK_ROOT = { "": { name: "example-shop", dependencies: { "example-web-lib": "^1.2.0", "example-other-lib": "^1.0.0" } } };
+
+test("lockfile: a direct dependency no other installed package lists, never imported, drops", () => {
+  const r = fromLock({ ...LOCK_ROOT, "node_modules/example-web-lib": { version: "1.2.3" }, "node_modules/example-other-lib": { version: "1.0.0" } });
+  assert.equal(r.status, "drop");
+  assert.match(r.reason, /no other installed package requires/);
+});
+
+test("lockfile: the same package also required by another installed package is unknown", () => {
+  const r = fromLock({ ...LOCK_ROOT, "node_modules/example-web-lib": { version: "1.2.3" }, "node_modules/example-other-lib": { version: "1.0.0", dependencies: { "example-web-lib": "^1.0.0" } } });
+  assert.equal(r.status, "unknown");
+  assert.match(r.reason, /other installed package/);
+});
+
+test("lockfile: another package that resolves its own nested copy leaves the direct copy droppable", () => {
+  const r = fromLock({
+    ...LOCK_ROOT,
+    "node_modules/example-web-lib": { version: "1.2.3" },
+    "node_modules/example-other-lib": { version: "1.0.0", dependencies: { "example-web-lib": "^0.9.0" } },
+    "node_modules/example-other-lib/node_modules/example-web-lib": { version: "0.9.0" },
+  });
+  assert.equal(r.status, "drop");
+});
+
+test("lockfile: a peer, an optional or an ambiguous dependent gives unknown", () => {
+  for (const other of [{ peerDependencies: { "example-web-lib": "^1.0.0" } }, { optionalDependencies: { "example-web-lib": "^1.0.0" } }]) {
+    const packages = { ...LOCK_ROOT, "node_modules/example-web-lib": { version: "1.2.3" }, "node_modules/example-other-lib": { version: "1.0.0", ...other } };
+    assert.equal(fromLock(packages).status, "unknown", JSON.stringify(other));
+  }
+  // Installed under an alias: example-other-lib asks for example-web-lib by its real name, which
+  // no node_modules folder holds, so the lockfile cannot say which copy it loads.
+  const aliased = fromLock({
+    "": { name: "example-shop", dependencies: { "example-alias": "npm:example-web-lib@^1.2.0", "example-other-lib": "^1.0.0" } },
+    "node_modules/example-alias": { name: "example-web-lib", version: "1.2.3" },
+    "node_modules/example-other-lib": { version: "1.0.0", dependencies: { "example-web-lib": "^1.0.0" } },
+  });
+  assert.equal(aliased.status, "unknown");
 });

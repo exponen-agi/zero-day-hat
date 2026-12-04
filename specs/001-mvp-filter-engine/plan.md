@@ -15,7 +15,7 @@ replay benchmark measures whether the filter hides real cases. The LLM is option
 
 **Language/Version**: TypeScript on Node 22.18+ (engine, MCP server, CLI). Python 3.13 with `uv` (feed pipeline, later in v0.1 scope only for the schema validator). The bundle builder already exists in the feed repo (`scripts/build_bundle.py`).
 
-**Primary Dependencies**: MCP TypeScript SDK (not yet chosen), `semver` and `@renovatebot/pep440` for version order, `yaml` to read overlays (they ship as YAML; parsed with the YAML 1.2 core schema so dates stay strings), and `ajv` with `ajv-formats` at runtime to validate overlays at load and in tests. No Sigstore library yet: the verifier takes the Sigstore call injected, and the choice is open in [research.md](research.md).
+**Primary Dependencies**: `@modelcontextprotocol/server` 2.4.0 with `zod` 4 for the MCP server over stdio (see [research.md](research.md)), `semver` and `@renovatebot/pep440` for version order, `yaml` to read overlays (they ship as YAML; parsed with the YAML 1.2 core schema so dates stay strings), and `ajv` with `ajv-formats` at runtime to validate overlays at load and in tests. No Sigstore library yet: the verifier takes the Sigstore call injected, and the choice is open in [research.md](research.md).
 
 **Storage**: Files only. Verified feed bundle cache and OSV cache under a user cache directory.
 

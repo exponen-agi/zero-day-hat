@@ -99,6 +99,22 @@ function readStored(dir: string): { verified?: Verified; failure?: string } {
 }
 
 /**
+ * Rollback protection (T043). A signed but older release is still a valid signature, so an
+ * attacker who can serve files could replay one to hide newer overlays. A candidate must be
+ * generated after the verified feed. The same release again is "same"; anything else is the reason
+ * it is refused.
+ */
+function compareFeeds(candidate: Manifest, current: Manifest): "newer" | "same" | string {
+  const c = Date.parse(candidate.generated_at);
+  const v = Date.parse(current.generated_at);
+  const was = `the verified feed ${current.feed_version} (generated_at ${current.generated_at})`;
+  if (c > v) return "newer";
+  if (c < v) return `it is older than ${was}; a rollback is not allowed`;
+  if (candidate.feed_version === current.feed_version && candidate.bundle_sha256 === current.bundle_sha256) return "same";
+  return `it has the same generated_at as ${was} but a different feed_version or bundle_sha256`;
+}
+
+/**
  * Verifies a candidate feed release and makes it the bundle in use. On any failure the
  * candidate is refused, the last verified bundle stays in use, and `status.failure` says why
  * (FR-005, US2). A feed is never used unverified: with no verified bundle, `files` is empty.
@@ -106,29 +122,35 @@ function readStored(dir: string): { verified?: Verified; failure?: string } {
 export async function loadFeed(options: LoadFeedOptions): Promise<LoadedFeed> {
   const { candidateDir, cacheDir, maxAgeHours, engineVersion, now = new Date() } = options;
   const storeDir = join(cacheDir, "feed", "verified");
+  const stored = readStored(storeDir);
   let verified: Verified | undefined;
   let failure: string | null = null;
 
   if (candidateDir !== undefined) {
     try {
       const c = await verifyCandidate(candidateDir, options);
-      // Written beside the store, then swapped in. A crash in between leaves no stored bundle,
-      // which means no feed, never a half-written one.
-      const incoming = `${storeDir}.incoming`;
-      rmSync(incoming, { recursive: true, force: true });
-      mkdirSync(incoming, { recursive: true });
-      writeFileSync(join(incoming, "manifest.json"), c.manifestBytes);
-      writeFileSync(join(incoming, "bundle.tar.gz"), c.bundleBytes);
-      writeFileSync(join(incoming, "verified.json"), JSON.stringify({ signer: c.signer, verified_at: now.toISOString() }));
-      rmSync(storeDir, { recursive: true, force: true });
-      renameSync(incoming, storeDir);
-      verified = { manifest: c.manifest, files: c.files, signer: c.signer };
+      // Checked only after verification, so an unverified candidate is never compared, let alone kept.
+      const order = stored.verified ? compareFeeds(c.manifest, stored.verified.manifest) : "newer";
+      // "same" is the feed in use offered again, say a second update from one release: not a failure.
+      if (order !== "newer" && order !== "same") throw new Error(order);
+      if (order === "newer") {
+        // Written beside the store, then swapped in. A crash in between leaves no stored bundle,
+        // which means no feed, never a half-written one.
+        const incoming = `${storeDir}.incoming`;
+        rmSync(incoming, { recursive: true, force: true });
+        mkdirSync(incoming, { recursive: true });
+        writeFileSync(join(incoming, "manifest.json"), c.manifestBytes);
+        writeFileSync(join(incoming, "bundle.tar.gz"), c.bundleBytes);
+        writeFileSync(join(incoming, "verified.json"), JSON.stringify({ signer: c.signer, verified_at: now.toISOString() }));
+        rmSync(storeDir, { recursive: true, force: true });
+        renameSync(incoming, storeDir);
+        verified = { manifest: c.manifest, files: c.files, signer: c.signer };
+      }
     } catch (err) {
       failure = `feed bundle refused: ${(err as Error).message}`;
     }
   }
   if (!verified) {
-    const stored = readStored(storeDir);
     verified = stored.verified;
     failure ??= stored.failure ?? null;
   }

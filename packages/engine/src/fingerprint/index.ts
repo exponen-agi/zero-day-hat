@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
 import type { Dependency } from "../types.ts";
-import { parseNpmLockfile } from "./npm.ts";
+import { readNpmLockfile } from "./npm.ts";
 import { parsePypiLockfile } from "./pypi.ts";
 
 // Hand-written to mirror schemas/fingerprint.schema.json. T006 replaces it with a generated type.
@@ -22,6 +22,11 @@ export interface FingerprintProblem {
 export interface FingerprintResult {
   fingerprint: Fingerprint;
   problems: FingerprintProblem[];
+  /**
+   * npm only, keyed by the objects in `fingerprint.dependencies`: whether another installed package
+   * requires that installed copy (see readNpmLockfile). Not in the schema, so kept out of the fingerprint.
+   */
+  requiredByOthers: Map<Dependency, boolean>;
 }
 
 export interface BuildFingerprintOptions {
@@ -66,6 +71,7 @@ export function buildFingerprint(repoPath: string, options: BuildFingerprintOpti
   const dependencies: Dependency[] = [];
   const problems: FingerprintProblem[] = [];
   const ecosystems = new Set<string>();
+  const requiredByOthers = new Map<Dependency, boolean>();
 
   const walk = (dir: string, rel: string, above: Set<string>) => {
     const entries = readdirSync(dir, { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : 1));
@@ -81,7 +87,9 @@ export function buildFingerprint(repoPath: string, options: BuildFingerprintOpti
       try {
         const text = readFileSync(join(dir, name), "utf8");
         if (lockfile.ecosystem === "npm") {
-          dependencies.push(...parseNpmLockfile(text, file));
+          const parsed = readNpmLockfile(text, file);
+          dependencies.push(...parsed.dependencies);
+          for (const [dep, required] of parsed.requiredByOthers) requiredByOthers.set(dep, required);
         } else {
           const parsed = parsePypiLockfile(text, file);
           dependencies.push(...parsed.dependencies);
@@ -126,5 +134,6 @@ export function buildFingerprint(repoPath: string, options: BuildFingerprintOpti
       dependencies,
     },
     problems,
+    requiredByOthers,
   };
 }
