@@ -33,7 +33,8 @@
 - [x] **N-04 Run the harness2 spike.** Answers are in
   [`specs/harness2-spike.md`](../specs/harness2-spike.md). No fork condition is met. One
   correction to the section below: a locked file is not enough to protect the approval gate.
-  Nothing was run with a real model, so cost is still unknown.
+  Nothing was run with a real model, so cost is still unknown. A follow-up on 2026-12-04
+  ran harness2's own 70 tests and the scoring path offline. Both passed.
 - [ ] **N-05 Do the repo settings checklist** (below). Only you can do these.
 
 ## Phase A: decide and de-risk (before writing the engine)

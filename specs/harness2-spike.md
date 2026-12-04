@@ -112,8 +112,9 @@ So a path to an Anthropic model exists in code. Whether it works is not verified
   (`substrate/opencode.py:292-297`). The shipped ones lean on about 1,000 further lines in
   `third_party/lab_runner/opencode/`. **My estimate, not measured: 300 to 500 lines** for one
   substrate, one install mode and a deterministic scorer.
-- The toy adapter and driver are throwaway spike files in the session scratchpad. They are
-  not in this repo and should be rewritten under a spec, not copied.
+- The first toy adapter and driver were throwaway files in a session scratchpad and are gone.
+  The follow-up's toy adapter is kept in [`harness2-spike/`](harness2-spike/) so its result
+  can be reproduced. It is spike code: rewrite it under a spec, do not copy it.
 
 ## Fork conditions
 
@@ -127,8 +128,85 @@ So a path to an Anthropic model exists in code. Whether it works is not verified
 
 - Any run with a real model, OpenCode, Bun, or the `harness2-setup` install. Cost is unknown.
 - That `anthropic/<model>` works end to end with the pinned OpenCode checkout.
-- The scoring path: my toy `score` method was never called (`core/judge.py:89` is a separate
-  step, and the `harness2-judge` CLI is hard-coded like the main one).
+- ~~The scoring path.~~ Run on 2026-12-04, see the follow-up below.
 - Whether a real optimizer obeys the lock message on retry, or just burns both attempts.
 - The Codex surface, the experience library with real entries, and resume after a crash.
-- harness2's own test suite: I did not run it.
+- ~~harness2's own test suite.~~ Run on 2026-12-04, see the follow-up below.
+
+## Follow-up: tests and the scoring path (2026-12-04)
+
+Closes two items from "Not verified". Same commit (`6868817518876de8fd170c6a8354daca273b6191`),
+Python 3.13.18, no install, no network, no model calls.
+
+### harness2's own tests
+
+Ran `PYTHONPATH=$PWD python3 -m unittest discover -s tests` from the clone root:
+**70 tests, OK, 32 seconds.** No install was needed: `pyproject.toml` declares
+`dependencies = []` (the `render` and `bridge` extras are optional) and the tests use only
+`unittest`. `tests/` is not a package, so `discover -t .` fails.
+
+These tests drive harness2's own demo adapter through failure, retry and resume paths. They
+say nothing about an adapter of ours.
+
+### Scoring path, with a toy adapter
+
+The toy adapter (`harness2-spike/toy_triage.py`, fake `EXAMPLE-n` findings, a local script as
+the "agent") adds a `score` method. The driver runs the real workflow, then the real judge
+functions: `core.judge.judge_selections` and, from `cli/judge.py`, `collect_selections`
+(`:98`), `_load_rows` and `_merge` (`:67`). It cannot use the `harness2-judge` command itself:
+that resolves only built-in benchmark names through `make_adapter` (`cli/judge.py:174`).
+
+| Check | Result |
+| :-- | :-- |
+| `score()` is called during the workflow | No: 0 calls across 42 rollouts |
+| `score()` is called once per selection, on `chosen_run_dir` only | Yes: 6 calls for 3 tasks x 2 modes |
+| `score()` returns `None` | Ungraded (`n_passed` is `None`, error "judge returned nothing"), not a zero |
+| `score()` raises | Ungraded, error recorded |
+| A failed re-judge of an already graded selection | The graded row is kept by `_merge` |
+| Rows that failed before, judged again by a healthy judge | Graded |
+| The adopted harness is what gets scored | Yes: the task the base harness gets wrong scores 1/1 |
+
+Two negative controls (`harness2-spike/negative_control.py`):
+
+- **Optimizer edit disabled:** the two wrong tasks score a graded **0/1**, so a real zero is
+  distinct from an ungraded row and the checks above can fail.
+- **Selector raises:** the selection is marked failed and the row is ungraded with "selection
+  did not complete successfully". It is not a zero.
+
+### What this changes
+
+1. **We write our own judge driver.** The CLI cannot be pointed at our adapter. `_merge` and
+   `_load_rows` are underscore names, so either pin the commit and test them, or copy the
+   roughly 20 lines of merge logic.
+2. **Ungraded rows leave the denominator** (module docstring of `core/judge.py`). A failing
+   selector or judge removes tasks from the mean instead of lowering it. Our driver must print
+   the ungraded count next to every mean.
+3. **Running both modes costs 7k rollouts per task, not 8k.** The ledger budgets `R = 4k` per
+   mode: `k` shared base, `2k` candidates, `k` finals (`core/ledger.py`, `expected_rollouts`).
+   The base rollouts are shared, so at `k=2` the toy run executed 8 (parallel) + 6 (sequential)
+   = 14 per task. This refines question 4 above.
+4. **`score()` contract.** Return a dict with `n_passed`, `n_criteria` (must be above zero to
+   count as graded) and optionally `all_pass`. Zero passes is a valid grade. `None` or an
+   exception is a judge failure.
+
+### Still not verified
+
+- Anything with a real model or OpenCode, so cost is still unknown. The rollout counts above
+  fix how many calls a run makes, not what they cost.
+- That `anthropic/<model>` works end to end, the Codex surface, and the experience library
+  with real entries.
+- Whether a real optimizer obeys the lock message on retry.
+- Resume after a crash with our adapter. harness2's own tests cover resume with its demo
+  adapter only.
+
+### Reproduce
+
+From a clone of `cloudbloqavi/harness2` at the commit above, with `S` set to the path of
+`specs/harness2-spike` in this repo:
+
+```bash
+H=$PWD
+PYTHONPATH=$H python3 -m unittest discover -s tests
+PYTHONPATH=$H:$S python3 $S/drive.py /tmp/triage-run
+PYTHONPATH=$H:$S python3 $S/negative_control.py /tmp/neg-run
+```
