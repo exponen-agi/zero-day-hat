@@ -8,6 +8,8 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- harness2 spike follow-up in `specs/harness2-spike.md`: its own test suite and the
+  scoring path, run offline, with the toy adapter kept in `specs/harness2-spike/`.
 - `zdh-mcp`: an MCP server over stdio with `scan`, `explain_finding`, `propose_fix` and
   `feed_status`. `scan` supports `include_dropped`.
 - `zdh explain` and `zdh propose-fix`. `zdh scan` saves its result so findings can be looked up
