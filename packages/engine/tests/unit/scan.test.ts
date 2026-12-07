@@ -118,7 +118,7 @@ test("verified feed: overlays are joined, the feed is reported, and its warnings
 });
 
 test("refused overlays become warnings and are not joined", async () => {
-  const bad: Overlay = { ...example, evidence: [] };
+  const bad: Overlay = { ...example, evidence: [] as never };
   const r = await scan({ fingerprint: fingerprintOf([dep("npm", "example-package", "1.2.3")]), osv: stubOsv(), now, feed: verifiedFeed(), overlays: [bad] });
   assert.ok(r.warnings.some((w) => /EXAMPLE-0001/.test(w) && /evidence/.test(w)), r.warnings.join("\n"));
   assert.equal(r.findings[0]!.overlay.used, false);

@@ -87,6 +87,8 @@ Turn a vague ask into something verifiable, then loop until verified.
 | Tracing name gate | `node scripts/check-semconv.js templates/tracing --strict` |
 | All gates | `npm run check` |
 | Install (once) | `npm ci` |
+| Generate types from schemas | `npm run types:generate` |
+| Generated types up to date | `npm run types:check` |
 | Type check | `npm run typecheck` |
 | Unit and contract tests | `npm test` |
 | Replay benchmark (calls OSV, cached) | `npm run replay` |
