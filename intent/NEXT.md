@@ -37,47 +37,37 @@
   ran harness2's own 70 tests and the scoring path offline. Both passed.
 - [ ] **N-05 Do the repo settings checklist** (below). Only you can do these.
 
-## Wave 1: open draft PRs (2026-12-07)
+## Wave 1: merged PRs (2026-12-07)
 
 You decided on 2026-12-07: one branch and one draft PR per task; `@sigstore/verify` for feed
 signatures; amend principle II for OSV lookups; push a pre-release tag for the F-03 dry run.
-Nothing below is merged. Every PR is a draft.
+All four PRs below were merged on 2026-12-07, and so was PR #16 (the `intent/INTENT.md`
+outbound-traffic sentence, corrected to match principle II).
 
 | PR | What it builds | State |
 | :-- | :-- | :-- |
-| [#12](https://github.com/exponen-agi/zero-day-hat/pull/12) | Constitution 1.0.0 to 1.1.0: principle II allows OSV package lookups. The engine sends only the ecosystem and package name to `POST api.osv.dev/v1/query`; `replay:verify` also sends a dataset version. Responses are cached locally and `zdh scan --offline` sends nothing. The MCP server has no offline option. Test-fixture and private package names are sent | Open. **Waiting on you:** review the amendment wording |
-| [#13](https://github.com/exponen-agi/zero-day-hat/pull/13) | T006: engine types generated from `schemas/`; `npm run types:check` runs in the CI test job; only the OSV record types stay hand-written. Overlay `packages` and `evidence` are now non-empty tuples, and `proposed_fix` is null or an object | Open |
-| [#14](https://github.com/exponen-agi/zero-day-hat/pull/14) | T032: optional LLM triage, off by default, structured fields only, cached, token budget, a fake provider and a 16-case offline eval (`npm run eval:triage`) | Open. Nothing has run against a real model |
-| [#15](https://github.com/exponen-agi/zero-day-hat/pull/15) | T024 and T044: offline verification with `@sigstore/verify` and a pinned trust root, configurable identity and issuer, the stored feed re-verified on every load, Node minimum 22.22.2, and the MCP server passes overlays from a verified feed | Open. Unverified against a real feed: the tests use `@sigstore/mock`, and the real signing identity is unconfirmed until the feed's signed-release workflow runs |
+| [#12](https://github.com/exponen-agi/zero-day-hat/pull/12) | Constitution 1.0.0 to 1.1.0: principle II allows OSV package lookups. The engine sends only the ecosystem and package name to `POST api.osv.dev/v1/query`; `replay:verify` also sends a dataset version. Responses are cached locally and `zdh scan --offline` sends nothing. The MCP server has no offline option. Test-fixture and private package names are sent | Merged 2026-12-07 after you reviewed the amendment wording |
+| [#13](https://github.com/exponen-agi/zero-day-hat/pull/13) | T006: engine types generated from `schemas/`; `npm run types:check` runs in the CI test job; only the OSV record types stay hand-written. Overlay `packages` and `evidence` are now non-empty tuples, and `proposed_fix` is null or an object | Merged 2026-12-07 |
+| [#14](https://github.com/exponen-agi/zero-day-hat/pull/14) | T032: optional LLM triage, off by default, structured fields only, cached, token budget, a fake provider and a 16-case offline eval (`npm run eval:triage`) | Merged 2026-12-07. Nothing has run against a real model |
+| [#15](https://github.com/exponen-agi/zero-day-hat/pull/15) | T024 and T044: offline verification with `@sigstore/verify` and a pinned trust root, configurable identity and issuer, the stored feed re-verified on every load, Node minimum 22.22.2, and the MCP server passes overlays from a verified feed | Merged 2026-12-07. Unverified against a real feed: the tests use `@sigstore/mock`, and the real signing identity is unconfirmed until the feed's signed-release workflow runs |
 
 ### Waiting on you
 
-- Review the principle II wording in PR #12. `intent/INTENT.md` still says "The only outbound
-  traffic is downloading the signed feed", which is now false. Only you edit intent, so it is
-  not changed here.
 - Decide on a real triage provider and an API key for T032, and whether to add a `--triage` flag
   and MCP wiring. The wiring would change `contracts/mcp-tools.md`, so it was left out of PR #14.
-- Push the F-03 pre-release tag after merging feed
-  [PR #10](https://github.com/exponen-agi/zero-day-hat-feed/pull/10) (open). The session's tag
+- Push the F-03 pre-release tag (feed
+  [PR #10](https://github.com/exponen-agi/zero-day-hat-feed/pull/10), which marks `-rc` tags as pre-releases, is merged). The session's tag
   push was refused with HTTP 403 by the proxy, so the signed-release workflow has still never
-  run. From a clone of the feed repo, on `main` after the merge:
+  run. From a clone of the feed repo, on `main`:
 
   ```sh
   git tag v0.0.1-rc1
   git push origin v0.0.1-rc1
   ```
 
-  After that run, check the real signing identity against the engine default (PR #15) and report
+  After that run, check the real signing identity against the engine default (PR #15, merged) and report
   back so T035 can be done. Feed side:
   [`zero-day-hat-feed/intent/NEXT.md`](https://github.com/exponen-agi/zero-day-hat-feed/blob/main/intent/NEXT.md).
-
-### Suggested merge order
-
-1. #12: it needs your wording review, so start it first.
-2. #13: it touches the types and CI, and not the files #15 changes.
-3. #15: it touches the feed and MCP files, and not the files #13 changes.
-4. #14: it depends on nothing, and nothing depends on it.
-5. #11 last: it records all of the above.
 
 ## Phase A: decide and de-risk (before writing the engine)
 
@@ -107,18 +97,19 @@ Work in this order. Each step is one fresh session or subagent, and one small PR
 
 1. ~~`/speckit-clarify` and `/speckit-analyze` on the spec.~~ Done 2026-11-18: a read-only
    review whose fixes are in the spec, plan, data model and contract.
-2. ~~Setup and foundational tasks: T001 to T005, T007.~~ T006 (generated types) is built in
-   PR #13 (open).
+2. ~~Setup and foundational tasks: T001 to T005, T007.~~ T006 (generated types) is merged 2026-12-07 in
+   #13.
 3. ~~User story 1, scan and filter: T008 to T022.~~ Done 2026-11-18. `zdh scan` works.
 4. User story 2, feed trust: ~~T023, T025, T026, T028~~ done 2026-11-18, ~~T027, T040, T043~~
-   done 2026-11-19 (`zdh feed-update` downloads or imports a release). T024 and T044 are built
-   in PR #15 (open) after you chose `@sigstore/verify` with a pinned trust root on 2026-12-07.
+   done 2026-11-19 (`zdh feed-update` downloads or imports a release). T024 and T044 are merged
+   2026-12-07 in #15 after you chose `@sigstore/verify` with a pinned trust root on 2026-12-07.
    They are not verified against a real feed (see "Wave 1" below).
 5. User story 4, MCP server and skill: ~~T033, T034, T036~~ done 2026-11-19 (`zdh-mcp`). Still
-   open: T035, the scheduled prompt run by hand. It is unblocked once PR #15 merges, but it is
-   only meaningful against a real signed feed, which needs the F-03 release (see "Wave 1").
+   open: T035, the scheduled prompt run by hand. T024 and T044 are merged, so verification no longer blocks it, but it is
+   only meaningful against a real signed feed, which needs the F-03 tag run (you push the tag;
+   this session's proxy refuses tag pushes with HTTP 403; see "Wave 1").
 6. User story 3, explain and propose fix: ~~T029 to T031, T039~~ done 2026-11-19 (`zdh explain`,
-   `zdh propose-fix`). T032, the optional LLM triage, is built in PR #14 (open) without a real
+   `zdh propose-fix`). T032, the optional LLM triage, is merged 2026-12-07 in #14 without a real
    provider.
 7. Polish and validation: T037 and T038. T037 updates the commands table in `AGENTS.md`.
 
@@ -207,8 +198,8 @@ The learning loop is the last milestone, so none of this blocks v0.1.
 - The feed's rule format is still draft v0. It now has a schema (`schemas/rule.schema.json`), also draft.
 - The skill in `skills/zero-day-hat/` calls `feed_status`, `scan`, `explain_finding` and
   `propose_fix`, and all four exist in `zdh-mcp`. Its scheduled run has never been run by hand
-  (T035). Until PR #15 (open) merges the engine never verifies a feed signature, so the skill's
-  "stop when the feed is not verified" step always stops.
+  (T035). The engine now verifies feed signatures (#15, merged), but only against mock signatures, so the
+  skill's "stop when the feed is not verified" step has never met a real signed feed.
 - The feed's `schemas/` is a copy. Nothing yet detects drift from this repo.
 - The signed-release workflow in the feed repo has never run (F-03: the user must push the tag).
 - The link check in CI runs offline, so remote links are not checked.
@@ -216,8 +207,8 @@ The learning loop is the last milestone, so none of this blocks v0.1.
   them until Maven version rules exist.
 - Stage 1 makes one OSV request per package on a first scan. Speed and OSV rate limits on a large
   repository are unmeasured.
-- **OSV lookups and the constitution.** PR #12 (open) amends principle II to allow them. The
-  wording needs your review, and `intent/INTENT.md` is stale until you edit it (see "Wave 1").
+- **OSV lookups and the constitution.** Constitution 1.1.0 (#12, merged 2026-12-07) amends
+  principle II to allow them, and `intent/INTENT.md` now matches (#16, merged).
 - **Decision needed: the feed repo is private.** CI cannot check it out, so the feed contract
   test (T027) skips there, and `zdh feed-update` cannot download a release for anyone not signed
   in to GitHub. The feed is meant to be published data: make the repo public, or give CI a read
@@ -226,11 +217,17 @@ The learning loop is the last milestone, so none of this blocks v0.1.
   and that no source file imports, from a reviewed overlay. No overlay is reviewed yet, and Python
   dependencies never drop at usage. Exposure never drops.
 - Scanning a repository also scans its test fixtures, so fake package names reach OSV.
-- `npm audit` reports 1 critical `cross-spawn` advisory (seen via `@modelcontextprotocol/client`).
-  It predates the wave-1 PRs and has not been investigated.
+- `npm audit` reports three linked Windows-only `cross-spawn` advisories: GHSA-ghv9-86vm-4v8m
+  (critical), GHSA-m6qr-m48x-3xhh and GHSA-w3gc-668g-rf8f (high). They are reached only through the
+  dev dependency `@modelcontextprotocol/client` via `@zero-day-hat/mcp-server`; the production audit
+  shows 0 findings. The only use is one test that spawns the MCP entry point with fixed arguments,
+  so it is not reachable. Installed 7.0.6, fixed in 7.1.1 or later. `npm audit fix` changes only
+  `package-lock.json` (to 7.1.2) and the tests pass (238 pass, 1 skipped). Recommendation: fix it
+  with the next dependency bump, as a one-file lockfile PR. Windows behaviour and `overrides` were
+  not tried.
 - One test is skipped in `npm test`. It has not been investigated.
 - `min_engine_version` in the feed bundle builder is still the placeholder `0.0.0`.
-- Triage (PR #14, open) has no real provider, no `--triage` flag and no MCP wiring, and has never
+- Triage (#14, merged) has no real provider, no `--triage` flag and no MCP wiring, and has never
   run against a real model.
 
 ## Tooling provenance
