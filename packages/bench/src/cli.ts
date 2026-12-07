@@ -1,15 +1,18 @@
 #!/usr/bin/env node
 import { readFileSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
-import { cacheDir, createOsvClient, parseNpmLockfile, scan } from "@zero-day-hat/engine";
+import { cacheDir, createFakeProvider, createOsvClient, parseNpmLockfile, scan } from "@zero-day-hat/engine";
 import { formatPilot, parseLabels, runPilot, type SavedScan } from "./pilot.ts";
 import { osvQueryApi, runReplay, verifyAgainstOsv, type ReplayCase } from "./replay.ts";
+import { runTriageEval, type TriageCase } from "./triage.ts";
 
 const USAGE = `Usage:
   replay <dataset.json> [--offline] [--json]   run the dataset through stage 1 (match)
   verify <dataset.json>                        check the dataset itself against the OSV query API
   stage1 <package-lock.json> [--offline] [--json]
                                                stage-1 counts for one npm lockfile
+  triage <dataset.json> [--json]               score the LLM triage dataset with the offline fake provider
+                                               (no network, no key); exit 1 below the threshold
   pilot <labels.json> (--scan <saved scan.json> | --repo <path>) [--offline] [--json]
                                                join person-made labels to findings (SC-002, SC-003);
                                                exit 1 if a finding labelled relevant was dropped.
@@ -19,7 +22,7 @@ OSV responses are cached under <cache>/osv, where <cache> is $ZDH_CACHE_DIR or t
 directory plus zero-day-hat (on Linux ~/.cache/zero-day-hat).`;
 
 const [command, file, ...flags] = process.argv.slice(2);
-if (!command || !file || !["replay", "verify", "stage1", "pilot"].includes(command)) {
+if (!command || !file || !["replay", "verify", "stage1", "pilot", "triage"].includes(command)) {
   console.error(USAGE);
   process.exit(2);
 }
@@ -32,6 +35,14 @@ const loadCases = () => {
   const data = JSON.parse(readFileSync(file, "utf8"));
   return { cases: (Array.isArray(data) ? data : data.cases) as ReplayCase[], threshold: (data.threshold ?? 1) as number };
 };
+
+if (command === "triage") {
+  const data = JSON.parse(readFileSync(file, "utf8"));
+  const report = await runTriageEval(data.cases as TriageCase[], createFakeProvider());
+  const threshold = (data.threshold ?? 1) as number;
+  console.log(json ? JSON.stringify(report, null, 2) : `triage eval (fake provider): ${report.total - report.failures.length}/${report.total} pass, threshold ${threshold}${report.failures.map((f) => `\n  FAIL ${f.id}: ${f.problems.join("; ")}`).join("")}`);
+  process.exit(report.pass_rate !== null && report.pass_rate >= threshold ? 0 : 1);
+}
 
 if (command === "pilot") {
   const option = (name: string) => (flags.includes(name) ? flags[flags.indexOf(name) + 1] : undefined);
