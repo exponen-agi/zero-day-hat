@@ -28,7 +28,7 @@ flowchart LR
 
 ## 2. Self-hosted or on-prem
 
-The MCP server, scheduler, collector and Git all run inside the client network. The only outbound traffic is downloading the signed feed. Air-gapped sites copy the release in.
+The MCP server, scheduler, collector and Git all run inside the client network. Allowed outbound traffic is listed in [constitution principle II](../.specify/memory/constitution.md): the signed feed download, OSV lookups by package name, and LLM calls. Air-gapped sites copy the feed release in.
 
 <img src="diagrams/self-hosted.svg" alt="Self-hosted: an agent and scheduler call a local MCP server. A read-only collector reports workloads. The server verifies a cached feed release pulled from the release host. After a person approves the diff, the client's own Git and CI open the PR." width="100%">
 

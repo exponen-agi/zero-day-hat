@@ -58,8 +58,9 @@ Turn a vague ask into something verifiable, then loop until verified.
 
 - **Relevance over coverage.** Do not copy advisory databases into this repo or the feed repo.
   Advisory facts stay upstream (OSV, GHSA, KEV). We store overlays keyed by advisory ID.
-- **Local first.** The engine must never send source code off the machine. Outbound traffic
-  is limited to downloading the signed feed and calling an LLM with structured fields.
+- **Local first.** The engine must never send source code, file paths or repository names off
+  the machine. The allowed outbound traffic, including OSV lookups, is listed in
+  [constitution principle II](.specify/memory/constitution.md).
 - **LLM last.** Deterministic matching first. The LLM sees only survivors, structured fields
   not raw advisory text, and results are cached by advisory ID and overlay version.
 - **A person approves every fix.** Dry run, then explicit approval, then a new branch and a
@@ -83,9 +84,12 @@ Turn a vague ask into something verifiable, then loop until verified.
 | Doc coherence gate | `node scripts/check-doc-coherence.js --strict` |
 | Skill gate | `node scripts/check-skills.js skills --strict` |
 | Eval gate | `node scripts/check-evals.js evals --strict` |
+| LLM triage eval (offline, fake provider) | `npm run eval:triage` |
 | Tracing name gate | `node scripts/check-semconv.js templates/tracing --strict` |
 | All gates | `npm run check` |
 | Install (once) | `npm ci` |
+| Generate types from schemas | `npm run types:generate` |
+| Generated types up to date | `npm run types:check` |
 | Type check | `npm run typecheck` |
 | Unit and contract tests | `npm test` |
 | Replay benchmark (calls OSV, cached) | `npm run replay` |

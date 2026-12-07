@@ -28,3 +28,5 @@ export { proposeFix } from "./fix/propose.ts";
 export type { FixProposal, ProposeFixOptions } from "./fix/propose.ts";
 export { FindingNotFoundError, findFinding, loadLastScan, saveLastScan, scanFile } from "./store.ts";
 export type { StoredScan } from "./store.ts";
+export { buildTriageInput, buildTriagePrompt, createFakeProvider, triageFindings, validateTriageOutput } from "./llm/index.ts";
+export type { TriageInput, TriageOptions, TriageOutput, TriageProvider, TriageResult, TriageRun } from "./llm/index.ts";
