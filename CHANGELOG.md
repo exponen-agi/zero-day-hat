@@ -51,3 +51,8 @@ All notable changes to this project are documented here. The format follows
   governance and roadmap.
 - GitHub issue and pull request templates, CODEOWNERS, Dependabot configuration and a CI
   workflow for the gates, markdown lint, link check and schema validation.
+
+### Fixed
+
+- `intent/NEXT.md`: the known-gaps note on the skill's MCP tools and the harness2 section's
+  "did not run it" sentence were out of date and now match the code and `specs/harness2-spike.md`.

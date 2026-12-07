@@ -1,7 +1,7 @@
 # Next steps
 
 > **Resume here.** This is the ordered list of what to do next, with the reasoning.
-> Last updated 2026-11-19. It owns "what is next". Milestones and exit criteria are in
+> Last updated 2026-12-07. It owns "what is next". Milestones and exit criteria are in
 > [`ROADMAP.md`](../ROADMAP.md), implementation tasks are in
 > [`specs/001-mvp-filter-engine/tasks.md`](../specs/001-mvp-filter-engine/tasks.md), and
 > product intent is in [`INTENT.md`](INTENT.md). Feed repo steps are in
@@ -107,8 +107,11 @@ before the v0.1 decision.
 
 ## harness2: recommendation
 
-harness2 is the research code behind the learning loop (v0.5). I read its code on
-2026-11-09 and did not run it, so treat the points below as reading, not testing.
+harness2 is the research code behind the learning loop (v0.5). The spike on
+2026-11-14 read its code and ran a toy adapter offline, and a follow-up on 2026-12-04 ran its own
+70 tests and the scoring path offline (see [`specs/harness2-spike.md`](../specs/harness2-spike.md)).
+Nothing was run with a real model, so treat the points below as reading and offline runs, not
+model testing.
 
 What it exposes (commit `6868817`):
 
@@ -137,7 +140,7 @@ Fork instead only if one of these is true after the spike:
 - There is no usable path to a model we are allowed to use (only OpenCode and Codex
   substrates ship).
 
-Spike questions (answer in a short note under `specs/`):
+Spike questions (answered in [`specs/harness2-spike.md`](../specs/harness2-spike.md)):
 
 1. Can an adapter be defined outside the package and registered with it?
 2. Is `validate_tree` called on every proposed edit, including the composer's final one?
@@ -161,7 +164,10 @@ The learning loop is the last milestone, so none of this blocks v0.1.
 ## Known gaps
 
 - The feed's rule format is still draft v0. It now has a schema (`schemas/rule.schema.json`), also draft.
-- The skill in `skills/zero-day-hat/` refers to MCP tools that do not exist yet.
+- The skill in `skills/zero-day-hat/` calls `feed_status`, `scan`, `explain_finding` and
+  `propose_fix`, and all four exist in `zdh-mcp`. Its scheduled run has never been run by hand
+  (T035). The engine never verifies a feed signature until T044 lands, so the skill's "stop when
+  the feed is not verified" step always stops.
 - The feed's `schemas/` is a copy. Nothing yet detects drift from this repo.
 - The signed-release workflow in the feed repo has never run.
 - The link check in CI runs offline, so remote links are not checked.
