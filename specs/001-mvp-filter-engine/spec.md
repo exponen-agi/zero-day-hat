@@ -170,7 +170,7 @@ the first run, not results.
 
 ## Assumptions
 
-- Users have Node 22.18 or newer and lockfiles committed.
+- Users have Node 22.22.2 or newer and lockfiles committed.
 - OSV is the upstream match source for v0.1. Its data may be queried live or from a local cache.
 - Overlays are sparse. Most advisories have none, so match-only behaviour must be useful alone.
 - The replay benchmark cases in `evals/cve-replay.json` are checked against OSV before use, with

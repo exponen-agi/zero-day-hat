@@ -1,9 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { gzipSync } from "node:zlib";
-import { checkBundle, cosignKeylessVerifier, sha256Hex } from "../../src/feed/verify.ts";
-import type { SigstoreVerify } from "../../src/feed/verify.ts";
+import { checkBundle, cosignKeylessVerifier, feedVerifierFromEnv, pinnedTrustedRoot, sha256Hex } from "../../src/feed/verify.ts";
+import { mockSigstore } from "../helpers/sigstore-mock.ts";
 
 const BUNDLE = "zero-day-hat-feed-0.0.0.tar.gz";
 const fixture = (dir: string, file: string) => readFileSync(new URL(`../fixtures/${dir}/${file}`, import.meta.url));
@@ -91,46 +93,128 @@ test("a manifest that is not JSON, or not schema version 1, is refused", () => {
   assert.match(refused(text(m), good.bundle), /schema_version/);
 });
 
-const identity = "^https://example\\.com/workflow@refs/tags/v.*$";
-const issuer = "https://issuer.example.com";
+/*
+ * Signature checks against a fake Sigstore built by @sigstore/mock (see helpers/sigstore-mock.ts).
+ * These prove the verification logic. They do not prove the real feed's signature verifies.
+ */
+const identity = "^https://github\\.com/example/feed/\\.github/workflows/release\\.yml@refs/tags/v.*$";
+const signerIdentity = "https://github.com/example/feed/.github/workflows/release.yml@refs/tags/v0.1.0";
+const issuer = "https://token.actions.githubusercontent.com";
+const manifest = good.manifest;
 
-test("the cosign keyless adapter passes the artifact, the parsed Sigstore bundle and the identity policy", async () => {
-  const calls: unknown[][] = [];
-  const stub: SigstoreVerify = async (...args) => {
-    calls.push(args);
-    return { identity: { subjectAlternativeName: "https://example.com/workflow@refs/tags/v0.0.0" } };
-  };
-  const verifier = cosignKeylessVerifier({ verify: stub, identity, issuer });
-  const r = await verifier.verify(good.manifest, text({ mediaType: "example" }));
-  assert.deepEqual(r, { ok: true, signer: "https://example.com/workflow@refs/tags/v0.0.0", reason: "" });
-  assert.deepEqual(calls, [
-    [{ mediaType: "example" }, Buffer.from(good.manifest), { certificateIdentityURI: identity, certificateIssuer: issuer }],
-  ]);
+async function fixtureSigstore() {
+  const sigstore = await mockSigstore();
+  const bundle = Buffer.from(await sigstore.signBlob(manifest, { identity: signerIdentity, issuer }));
+  return { sigstore, bundle, verifier: cosignKeylessVerifier({ trustedRoot: sigstore.trustedRoot, identity, issuer }) };
+}
+
+test("a manifest signed by the expected identity and issuer is accepted, and the signer is reported", async () => {
+  const { verifier, bundle } = await fixtureSigstore();
+  assert.deepEqual(await verifier.verify(manifest, bundle), { ok: true, signer: signerIdentity, reason: "" });
 });
 
-test("the adapter turns a Sigstore failure, a non-JSON signature or a missing identity into a refusal", async () => {
-  const failing: SigstoreVerify = async () => {
-    throw new Error("certificate identity error");
-  };
-  const failed = await cosignKeylessVerifier({ verify: failing, identity, issuer }).verify(good.manifest, text({}));
-  assert.deepEqual(failed, { ok: false, signer: null, reason: "signature check failed: certificate identity error" });
-
-  let called = false;
-  const anonymous: SigstoreVerify = async () => {
-    called = true;
-    return {};
-  };
-  const verifier = cosignKeylessVerifier({ verify: anonymous, identity, issuer });
-  const garbage = await verifier.verify(good.manifest, Buffer.from("not json"));
-  assert.equal(garbage.ok, false);
-  assert.equal(called, false);
-  const noSigner = await verifier.verify(good.manifest, text({}));
-  assert.equal(noSigner.ok, false);
-  assert.match(noSigner.reason, /identity/);
+test("a manifest changed after signing is refused", async () => {
+  const { verifier, bundle } = await fixtureSigstore();
+  const tampered = Buffer.concat([manifest, Buffer.from(" ")]);
+  const r = await verifier.verify(tampered, bundle);
+  assert.equal(r.ok, false);
+  assert.equal(r.signer, null);
+  assert.match(r.reason, /signature check failed/);
 });
 
-test("the adapter refuses to be built without an anchored identity", () => {
-  const stub: SigstoreVerify = async () => ({});
-  assert.throws(() => cosignKeylessVerifier({ verify: stub, identity: "https://example.com/", issuer }), /anchored/);
-  assert.throws(() => cosignKeylessVerifier({ verify: stub, identity, issuer: "" }), /issuer/);
+test("a signature from another workflow identity is refused, and the reason names both", async () => {
+  const { sigstore, verifier } = await fixtureSigstore();
+  const other = "https://github.com/attacker/feed/.github/workflows/release.yml@refs/tags/v0.1.0";
+  const r = await verifier.verify(manifest, Buffer.from(await sigstore.signBlob(manifest, { identity: other, issuer })));
+  assert.equal(r.ok, false);
+  assert.match(r.reason, /certificate identity/);
+  assert.match(r.reason, /attacker/);
+});
+
+test("a branch ref is refused when the policy names version tags", async () => {
+  const { sigstore, verifier } = await fixtureSigstore();
+  const branch = "https://github.com/example/feed/.github/workflows/release.yml@refs/heads/main";
+  const r = await verifier.verify(manifest, Buffer.from(await sigstore.signBlob(manifest, { identity: branch, issuer })));
+  assert.equal(r.ok, false);
+});
+
+test("a signature from another OIDC issuer is refused", async () => {
+  const { sigstore, verifier } = await fixtureSigstore();
+  const r = await verifier.verify(
+    manifest,
+    Buffer.from(await sigstore.signBlob(manifest, { identity: signerIdentity, issuer: "https://accounts.google.com" })),
+  );
+  assert.equal(r.ok, false);
+  assert.match(r.reason, /issuer/);
+});
+
+test("a bundle from a Sigstore the verifier does not trust is refused", async () => {
+  const { verifier } = await fixtureSigstore();
+  const stranger = await mockSigstore();
+  const r = await verifier.verify(manifest, Buffer.from(await stranger.signBlob(manifest, { identity: signerIdentity, issuer })));
+  assert.equal(r.ok, false);
+  assert.equal(r.signer, null);
+});
+
+test("an empty, non-JSON or non-bundle signature is refused", async () => {
+  const { verifier } = await fixtureSigstore();
+  for (const junk of ["", "not json", "{}", "[]", "null", JSON.stringify({ mediaType: "application/vnd.dev.sigstore.bundle+json;version=0.1" })]) {
+    const r = await verifier.verify(manifest, Buffer.from(junk));
+    assert.equal(r.ok, false, junk);
+    assert.equal(r.signer, null);
+    assert.notEqual(r.reason, "");
+  }
+});
+
+test("a bundle that signs a DSSE envelope instead of the manifest bytes is refused", async () => {
+  const { verifier, bundle } = await fixtureSigstore();
+  const json = JSON.parse(bundle.toString());
+  const { messageSignature, ...rest } = json;
+  const payload = Buffer.from("something else").toString("base64");
+  const dsse = { ...rest, dsseEnvelope: { payload, payloadType: "text/plain", signatures: [{ sig: messageSignature.signature, keyid: "" }] } };
+  const r = await verifier.verify(manifest, Buffer.from(JSON.stringify(dsse)));
+  assert.equal(r.ok, false);
+});
+
+test("the verifier refuses to be built without an anchored identity, an issuer or a trusted root", async () => {
+  const { sigstore } = await fixtureSigstore();
+  const trustedRoot = sigstore.trustedRoot;
+  assert.throws(() => cosignKeylessVerifier({ trustedRoot, identity: "https://example.com/", issuer }), /anchored/);
+  assert.throws(() => cosignKeylessVerifier({ trustedRoot, identity, issuer: "" }), /issuer/);
+  assert.throws(() => cosignKeylessVerifier({ trustedRoot: {}, identity, issuer }), /trusted root/);
+});
+
+test("the pinned Sigstore trusted root is the file that the provenance note describes", () => {
+  const root = pinnedTrustedRoot() as { certificateAuthorities: unknown[]; tlogs: unknown[]; ctlogs: unknown[] };
+  assert.ok(root.certificateAuthorities.length > 0 && root.tlogs.length > 0 && root.ctlogs.length > 0);
+  const file = readFileSync(new URL("../../trust/sigstore-trusted-root.json", import.meta.url));
+  const note = readFileSync(new URL("../../trust/README.md", import.meta.url), "utf8");
+  assert.ok(note.includes(sha256Hex(file)), "trust/README.md must record the sha256 of sigstore-trusted-root.json");
+});
+
+test("the default policy is the feed repository's release workflow on GitHub Actions, and is configurable", async () => {
+  const sigstore = await mockSigstore();
+  const real = "https://github.com/exponen-agi/zero-day-hat-feed/.github/workflows/release.yml@refs/tags/v0.1.0";
+  const sign = async (id: string, iss = issuer) => Buffer.from(await sigstore.signBlob(manifest, { identity: id, issuer: iss }));
+  const rootFile = mkdtempSync(join(tmpdir(), "zdh-root-"));
+  const rootPath = join(rootFile, "root.json");
+  writeFileSync(rootPath, JSON.stringify(sigstore.trustedRoot));
+  try {
+    const byDefault = feedVerifierFromEnv({ ZDH_FEED_TRUSTED_ROOT: rootPath });
+    assert.equal((await byDefault.verify(manifest, await sign(real))).ok, true);
+    assert.equal((await byDefault.verify(manifest, await sign(signerIdentity))).ok, false);
+    assert.equal((await byDefault.verify(manifest, await sign(real, "https://accounts.google.com"))).ok, false);
+    const custom = feedVerifierFromEnv({ ZDH_FEED_TRUSTED_ROOT: rootPath, ZDH_FEED_IDENTITY: identity, ZDH_FEED_ISSUER: issuer });
+    assert.equal((await custom.verify(manifest, await sign(signerIdentity))).ok, true);
+    assert.equal((await custom.verify(manifest, await sign(real))).ok, false);
+    assert.throws(() => feedVerifierFromEnv({ ZDH_FEED_TRUSTED_ROOT: join(rootFile, "missing.json") }), /trusted root/);
+  } finally {
+    rmSync(rootFile, { recursive: true, force: true });
+  }
+});
+
+test("with no environment overrides, the verifier uses the pinned root, so a mock-signed bundle is refused", async () => {
+  const { bundle } = await fixtureSigstore();
+  const r = await feedVerifierFromEnv({}).verify(manifest, bundle);
+  assert.equal(r.ok, false);
 });
