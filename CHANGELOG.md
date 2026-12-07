@@ -8,6 +8,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Constitution 1.1.0: principle II now allows OSV advisory lookups (ecosystem and package name only, cached, none with --offline) and states what is never sent.
+- Engine types for finding, overlay, fingerprint, bundle-manifest and rule are now generated from `schemas/` (`npm run types:generate`); `npm run types:check` runs in CI.
+- Feed signatures are now verified (T024, T044): `@sigstore/verify` against a pinned Sigstore trust root, offline, with a configurable signer identity and issuer; a stored feed is re-verified on every load; the Node minimum is 22.22.2.
+- Added optional LLM triage of surfaced findings (off by default, cached, token-budgeted, fake provider and offline eval; no real provider yet).
 - harness2 spike follow-up in `specs/harness2-spike.md`: its own test suite and the
   scoring path, run offline, with the toy adapter kept in `specs/harness2-spike/`.
 - `zdh-mcp`: an MCP server over stdio with `scan`, `explain_finding`, `propose_fix` and
@@ -51,3 +55,8 @@ All notable changes to this project are documented here. The format follows
   governance and roadmap.
 - GitHub issue and pull request templates, CODEOWNERS, Dependabot configuration and a CI
   workflow for the gates, markdown lint, link check and schema validation.
+
+### Fixed
+
+- `intent/NEXT.md`: the known-gaps note on the skill's MCP tools and the harness2 section's
+  "did not run it" sentence were out of date and now match the code and `specs/harness2-spike.md`.
