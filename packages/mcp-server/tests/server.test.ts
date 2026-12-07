@@ -7,7 +7,8 @@ import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Client, InMemoryTransport } from "@modelcontextprotocol/client";
 import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
-import { loadFeed } from "@zero-day-hat/engine";
+import { feedVerifierFromEnv, loadFeed } from "@zero-day-hat/engine";
+import { signedReleases } from "../../engine/tests/helpers/signed-release.ts";
 import { createServer, type ServerOptions } from "../src/create-server.ts";
 import { validator } from "../../engine/tests/helpers/schema.ts";
 
@@ -251,9 +252,11 @@ test("propose_fix with no known fix: kind none with mitigations, not an error; t
   assert.deepEqual(treeHash(repo), before);
 });
 
-test("feed_status: contract fields, never verified in this build, even with a stored bundle in the cache", async () => {
+test("feed_status: contract fields; a stored feed is reported verified only when its signature checks out again", async () => {
+  const fake = await signedReleases((dir) => made.push(dir));
+  const verifier = () => feedVerifierFromEnv(fake.env);
   const cacheRoot = seededCache();
-  const client = await connect({ cacheRoot });
+  const client = await connect({ cacheRoot, verifier });
   const empty = output(await call(client, "feed_status"));
   for (const key of ["version", "signature_verified", "generated_at", "age_hours", "tiers", "min_engine_version", "engine_compatible", "failure"]) {
     assert.ok(key in empty, key);
@@ -261,16 +264,41 @@ test("feed_status: contract fields, never verified in this build, even with a st
   assert.equal(empty.signature_verified, false);
   assert.match(empty.failure, /no feed/);
 
-  // Store a bundle the way a build with a real verifier would (a stub stands in for it here).
-  const candidate = tempDir("zdh-mcp-feed-");
-  cpSync(join(fixtures, "feed-good"), candidate, { recursive: true });
-  writeFileSync(join(candidate, "manifest.json.sigstore.json"), "{}");
-  const stub = { verify: async () => ({ ok: true, signer: "stub-signer", reason: "" }) };
-  await loadFeed({ candidateDir: candidate, cacheDir: cacheRoot, verifier: stub, maxAgeHours: 48, engineVersion: "0.0.0" });
+  // Store a release signed by the fake Sigstore, as zdh feed-update does.
+  await loadFeed({ candidateDir: await fake.release(), cacheDir: cacheRoot, verifier: verifier(), maxAgeHours: 48, engineVersion: "0.0.0" });
   const stored = output(await call(client, "feed_status"));
-  assert.equal(stored.signature_verified, false);
-  assert.match(stored.failure, /cannot verify signatures/);
-  assert.equal(output(await call(client, "scan", {})).feed, null);
+  assert.equal(stored.signature_verified, true);
+  assert.equal(stored.version, "0.0.0");
+  assert.match(stored.signer, /example\/feed/);
+  assert.equal(output(await call(client, "scan", {})).feed.signature_verified, true);
+
+  // The same cache under the default policy and the real pinned Sigstore root: not trusted, so not used.
+  const strict = await connect({ cacheRoot });
+  const refused = output(await call(strict, "feed_status"));
+  assert.equal(refused.signature_verified, false);
+  assert.equal(refused.version, null);
+  assert.match(refused.failure, /stored feed bundle refused/);
+  assert.equal(output(await call(strict, "scan", {})).feed, null);
+});
+
+test("feed_status: a stored bundle edited in the cache is not used", async () => {
+  const fake = await signedReleases((dir) => made.push(dir));
+  const verifier = () => feedVerifierFromEnv(fake.env);
+  const cacheRoot = seededCache();
+  await loadFeed({ candidateDir: await fake.release(), cacheDir: cacheRoot, verifier: verifier(), maxAgeHours: 48, engineVersion: "0.0.0" });
+  const manifest = join(cacheRoot, "feed", "verified", "manifest.json");
+  writeFileSync(manifest, readFileSync(manifest, "utf8").replace("0.0.0", "9.9.9"));
+  const status = output(await call(await connect({ cacheRoot, verifier }), "feed_status"));
+  assert.equal(status.signature_verified, false);
+  assert.match(status.failure, /signature check failed/);
+});
+
+test("feed_status: a bad ZDH_FEED_* setting means no feed is verified", async () => {
+  const cacheRoot = seededCache();
+  mkdirSync(join(cacheRoot, "feed", "verified"), { recursive: true });
+  const status = output(await call(await connect({ cacheRoot, verifier: () => feedVerifierFromEnv({ ZDH_FEED_IDENTITY: "unanchored" }) }), "feed_status"));
+  assert.equal(status.signature_verified, false);
+  assert.match(status.failure, /not configured/);
 });
 
 test("stdio: the zdh-mcp entry point serves the tools over stdin and stdout", async () => {

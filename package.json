@@ -6,7 +6,7 @@
   "license": "MIT",
   "type": "commonjs",
   "engines": {
-    "node": ">=22.18"
+    "node": ">=22.22.2"
   },
   "scripts": {
     "check:docs": "node scripts/check-doc-coherence.js --strict",

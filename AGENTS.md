@@ -74,7 +74,7 @@ Turn a vague ask into something verifiable, then loop until verified.
 
 ## 5. Stack and commands
 
-- Engine, MCP server, CLI, collector: TypeScript on Node 22.18 or newer, run directly by Node
+- Engine, MCP server, CLI, collector: TypeScript on Node 22.22.2 or newer, run directly by Node
   with no build step. The reason is in `specs/001-mvp-filter-engine/plan.md`.
 - Feed pipeline and learning loop: Python 3.13 with `uv`.
 - Schemas: JSON Schema in `schemas/`. They are the contract between the two languages.

@@ -5,7 +5,7 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, 
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { loadFeed } from "@zero-day-hat/engine";
+import { signedReleases } from "../../engine/tests/helpers/signed-release.ts";
 
 // Every run is --offline against a pre-seeded OSV cache: these tests never touch the network.
 
@@ -31,8 +31,8 @@ function seededCache(withAdvisory = ["npm/example-package", "PyPI/example-packag
   return dir;
 }
 
-const run = (args: string[], cache: string) =>
-  spawnSync(process.execPath, [cli, ...args], { encoding: "utf8", env: { ...process.env, ZDH_CACHE_DIR: cache } });
+const run = (args: string[], cache: string, env: Record<string, string> = {}) =>
+  spawnSync(process.execPath, [cli, ...args], { encoding: "utf8", env: { ...process.env, ZDH_CACHE_DIR: cache, ...env } });
 
 test("scan: exit 1 with surfaced findings; counts, then one line per surfaced finding, then warnings", () => {
   const r = run(["scan", repo, "--offline"], seededCache());
@@ -81,42 +81,81 @@ test("unknown commands and bad options exit 2 with usage", () => {
   }
 });
 
-test("--feed-dir: a signed-looking release is still refused, because this build cannot verify signatures", () => {
+// Feed signatures. Releases are signed by a fake Sigstore (see engine/tests/helpers), and the
+// ZDH_FEED_* variables point the CLI at it. The default configuration trusts only the real pinned
+// Sigstore root, which these releases are not signed under.
+
+const fake = await signedReleases((dir) => made.push(dir));
+const statusOf = (r: ReturnType<typeof run>) => JSON.parse(r.stdout);
+
+test("--feed-dir: a release with a placeholder signature is refused, and nothing is stored", async () => {
   const cache = seededCache();
-  const candidate = mkdtempSync(join(tmpdir(), "zdh-cli-feed-"));
-  made.push(candidate);
-  cpSync(join(fixtures, "feed-good"), candidate, { recursive: true });
-  writeFileSync(join(candidate, "manifest.json.sigstore.json"), "{}");
-  const r = run(["scan", repo, "--offline", "--json", "--feed-dir", candidate], cache);
-  const out = JSON.parse(r.stdout);
+  const candidate = await fake.release("feed-good", { placeholder: true });
+  const out = JSON.parse(run(["scan", repo, "--offline", "--json", "--feed-dir", candidate], cache, fake.env).stdout);
   assert.equal(out.feed, null);
-  assert.ok(out.warnings.some((w: string) => /signature verification is not available in this build/.test(w)), out.warnings.join("\n"));
+  assert.ok(out.warnings.some((w: string) => /no verified feed/.test(w)), out.warnings.join("\n"));
   assert.equal(existsSync(join(cache, "feed", "verified")), false);
-  const status = JSON.parse(run(["feed-status", "--json", "--feed-dir", candidate], cache).stdout);
+  const status = statusOf(run(["feed-status", "--json", "--feed-dir", candidate], cache, fake.env));
   assert.equal(status.signature_verified, false);
-  assert.match(status.failure, /signature verification is not available in this build/);
+  assert.match(status.failure, /signature check failed/);
 });
 
-test("feed-status never claims a feed is verified, even when the cache holds a stored bundle", async () => {
+test("--feed-dir: a release with no signature file is refused as unsigned", async () => {
   const cache = seededCache();
-  const candidate = mkdtempSync(join(tmpdir(), "zdh-cli-feed-"));
-  made.push(candidate);
-  cpSync(join(fixtures, "feed-good"), candidate, { recursive: true });
-  writeFileSync(join(candidate, "manifest.json.sigstore.json"), "{}");
-  // Store a bundle the way a build with a real verifier would (a stub stands in for it here).
-  const stub = { verify: async () => ({ ok: true, signer: "stub-signer", reason: "" }) };
-  await loadFeed({ candidateDir: candidate, cacheDir: cache, verifier: stub, maxAgeHours: 48, engineVersion: "0.0.0" });
-  assert.equal(existsSync(join(cache, "feed", "verified")), true);
+  const candidate = await fake.release();
+  rmSync(join(candidate, "manifest.json.sigstore.json"));
+  const status = statusOf(run(["feed-status", "--json", "--feed-dir", candidate], cache, fake.env));
+  assert.equal(status.signature_verified, false);
+  assert.match(status.failure, /unsigned/);
+});
 
+test("--feed-dir: a release signed by the configured identity is verified, used and stored", async () => {
+  const cache = seededCache();
+  const candidate = await fake.release();
+  const out = JSON.parse(run(["scan", repo, "--offline", "--json", "--feed-dir", candidate], cache, fake.env).stdout);
+  assert.equal(out.feed.version, "0.0.0");
+  assert.equal(out.feed.signature_verified, true);
+  assert.equal(existsSync(join(cache, "feed", "verified")), true);
+});
+
+test("feed-status: a stored feed is verified again on every call, and is not used when the configuration no longer trusts it", async () => {
+  const cache = seededCache();
+  assert.equal(run(["feed-update", "--from-dir", await fake.release()], cache, fake.env).status, 0);
+  const trusted = statusOf(run(["feed-status", "--json"], cache, fake.env));
+  assert.equal(trusted.signature_verified, true);
+  assert.equal(trusted.version, "0.0.0");
+  assert.match(trusted.signer, /example\/feed/);
+  // Default policy, real pinned Sigstore root: the fake release is not trusted, so it is not used.
   const r = run(["feed-status", "--json"], cache);
   assert.equal(r.status, 0, r.stderr);
-  const status = JSON.parse(r.stdout);
-  assert.equal(status.signature_verified, false);
-  assert.match(status.failure, /cannot verify signatures/);
-  const human = run(["feed-status"], cache);
-  assert.doesNotMatch(human.stdout, /signature verified: yes/i);
-  const scanned = JSON.parse(run(["scan", repo, "--offline", "--json"], cache).stdout);
-  assert.equal(scanned.feed, null);
+  const untrusted = statusOf(r);
+  assert.equal(untrusted.signature_verified, false);
+  assert.match(untrusted.failure, /stored feed bundle refused/);
+  assert.doesNotMatch(run(["feed-status"], cache).stdout, /signature verified: yes/i);
+  assert.equal(JSON.parse(run(["scan", repo, "--offline", "--json"], cache).stdout).feed, null);
+});
+
+test("a wrong identity or issuer in the configuration refuses the release", async () => {
+  const cache = seededCache();
+  const candidate = await fake.release("feed-good", { signedBy: "https://github.com/attacker/feed/.github/workflows/release.yml@refs/tags/v0.0.0" });
+  const wrongIdentity = statusOf(run(["feed-status", "--json", "--feed-dir", candidate], cache, fake.env));
+  assert.equal(wrongIdentity.signature_verified, false);
+  assert.match(wrongIdentity.failure, /certificate identity/);
+  const wrongIssuer = statusOf(run(["feed-status", "--json", "--feed-dir", await fake.release()], cache, { ...fake.env, ZDH_FEED_ISSUER: "https://accounts.google.com" }));
+  assert.equal(wrongIssuer.signature_verified, false);
+  assert.match(wrongIssuer.failure, /issuer/);
+});
+
+test("a bad ZDH_FEED_* setting means no feed is verified, never a fallback to accepting one", async () => {
+  const cache = seededCache();
+  const candidate = await fake.release();
+  for (const env of [{ ZDH_FEED_IDENTITY: "example" }, { ZDH_FEED_TRUSTED_ROOT: join(cache, "missing.json") }]) {
+    const r = run(["feed-status", "--json", "--feed-dir", candidate], cache, { ...fake.env, ...env });
+    assert.equal(r.status, 0, r.stderr);
+    const status = statusOf(r);
+    assert.equal(status.signature_verified, false);
+    assert.match(status.failure, /not configured/);
+  }
 });
 
 // T039: explain and propose-fix read the last scan saved by `zdh scan` for the same repository.
@@ -214,49 +253,52 @@ test("explain and propose-fix: exit 2 and 'run zdh scan first' with no saved sca
 // feed-update. --from-dir only: the download path is covered by downloadFeed's stub-fetch unit
 // tests, and these tests never touch the network.
 
-/** The files of a fixture release, with a placeholder signature, in a fresh directory. */
-function releaseDir() {
-  const dir = mkdtempSync(join(tmpdir(), "zdh-cli-release-"));
-  made.push(dir);
-  cpSync(join(fixtures, "feed-good"), dir, { recursive: true });
-  writeFileSync(join(dir, "manifest.json.sigstore.json"), "{}");
-  return dir;
-}
+const releaseDir = (options?: Parameters<typeof fake.release>[1]) => fake.release("feed-good", options);
 const storedFiles = (cache: string) => {
   const dir = join(cache, "feed", "verified");
   return existsSync(dir) ? readdirSync(dir).sort().map((f) => [f, readFileSync(join(dir, f), "utf8")]) : null;
 };
 const leftovers = (cache: string) => (existsSync(join(cache, "feed")) ? readdirSync(join(cache, "feed")).filter((f) => f.startsWith("download-")) : []);
 
-test("feed-update --from-dir: the release is refused (no verifier in this build), exit 2, nothing stored or left behind", () => {
+test("feed-update --from-dir: a release with a placeholder signature is refused, exit 2, nothing stored or left behind", async () => {
   const cache = seededCache();
-  const r = run(["feed-update", "--from-dir", releaseDir()], cache);
+  const r = run(["feed-update", "--from-dir", await releaseDir({ placeholder: true })], cache, fake.env);
   assert.equal(r.status, 2, r.stderr);
   assert.match(r.stdout, /^feed: none in use$/m);
   assert.match(r.stdout, /^signature verified: no$/m);
-  assert.match(r.stdout, /^failure: .*signature verification is not available in this build/m);
+  assert.match(r.stdout, /^failure: .*signature check failed/m);
   assert.equal(storedFiles(cache), null);
   assert.deepEqual(leftovers(cache), []);
 });
 
-test("feed-update --from-dir --json: a stored bundle stays exactly as it was, and is not called verified", async () => {
+test("feed-update --from-dir: a properly signed release is verified and stored with its signature, exit 0", async () => {
   const cache = seededCache();
-  const stub = { verify: async () => ({ ok: true, signer: "stub-signer", reason: "" }) };
-  await loadFeed({ candidateDir: releaseDir(), cacheDir: cache, verifier: stub, maxAgeHours: 48, engineVersion: "0.0.0" });
+  const r = run(["feed-update", "--from-dir", await releaseDir()], cache, fake.env);
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /^signature verified: yes$/m);
+  assert.deepEqual(storedFiles(cache)?.map(([name]) => name), ["bundle.tar.gz", "manifest.json", "manifest.json.sigstore.json", "verified.json"]);
+  assert.deepEqual(leftovers(cache), []);
+});
+
+test("feed-update --from-dir --json: a release signed by another identity is refused and the stored bundle stays exactly as it was", async () => {
+  const cache = seededCache();
+  assert.equal(run(["feed-update", "--from-dir", await releaseDir()], cache, fake.env).status, 0);
   const before = storedFiles(cache);
-  assert.notEqual(before, null);
-  const r = run(["feed-update", "--json", "--from-dir", releaseDir()], cache);
+  const attacker = await releaseDir({ signedBy: "https://github.com/attacker/feed/.github/workflows/release.yml@refs/tags/v0.0.0" });
+  const r = run(["feed-update", "--json", "--from-dir", attacker], cache, fake.env);
   assert.equal(r.status, 2, r.stderr);
-  const status = JSON.parse(r.stdout);
-  assert.equal(status.signature_verified, false);
-  assert.match(status.failure, /signature verification is not available in this build/);
+  const status = statusOf(r);
+  // The last good feed stays in use, and the refusal is reported beside it.
+  assert.equal(status.signature_verified, true);
+  assert.equal(status.version, "0.0.0");
+  assert.match(status.failure, /feed bundle refused: .*certificate identity/);
   assert.deepEqual(storedFiles(cache), before);
   assert.deepEqual(leftovers(cache), []);
 });
 
-test("feed-update: --tag with --from-dir, or a directory without a release, exits 2 with a message", () => {
+test("feed-update: --tag with --from-dir, or a directory without a release, exits 2 with a message", async () => {
   const cache = seededCache();
-  const both = run(["feed-update", "--tag", "v0.1.0", "--from-dir", releaseDir()], cache);
+  const both = run(["feed-update", "--tag", "v0.1.0", "--from-dir", await releaseDir()], cache);
   assert.equal(both.status, 2);
   assert.match(both.stderr, /--tag and --from-dir/);
   const empty = mkdtempSync(join(tmpdir(), "zdh-cli-release-"));

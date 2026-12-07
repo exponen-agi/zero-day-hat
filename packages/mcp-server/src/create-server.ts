@@ -9,15 +9,18 @@ import {
   cachedAdvisory,
   createOsvClient,
   explainFinding,
+  feedVerifierFromEnv,
   findFinding,
   FindingNotFoundError,
   joinedOverlay,
   loadFeed,
   loadLastScan,
+  parseOverlays,
   proposeFix,
   saveLastScan,
   scan,
   type FeedStatus,
+  type Overlay,
   type Verifier,
 } from "@zero-day-hat/engine";
 
@@ -30,16 +33,13 @@ export interface ServerOptions {
   fetch?: typeof fetch;
   /** A feed older than this gets a staleness warning. */
   maxFeedAgeHours?: number;
+  /** For tests. Defaults to the verifier configured by the ZDH_FEED_* environment variables and the pinned Sigstore trust root. */
+  verifier?: () => Verifier;
 }
 
 const read = (rel: string) => JSON.parse(readFileSync(new URL(rel, import.meta.url), "utf8"));
 const ENGINE_VERSION: string = read("../../engine/package.json").version;
 const SERVER_VERSION: string = read("../package.json").version;
-
-// As in the zdh CLI: no Sigstore library is installed yet, so no signature can be checked. Every
-// feed is refused and scan runs match only. No overlays are ever passed on from this build.
-const UNAVAILABLE = "signature verification is not available in this build";
-const verifier: Verifier = { verify: async () => ({ ok: false, signer: null, reason: UNAVAILABLE }) };
 
 const unverified = (failure: string): FeedStatus => ({
   version: null,
@@ -54,13 +54,30 @@ const unverified = (failure: string): FeedStatus => ({
   warnings: [],
 });
 
-/** The feed status this build reports. It never says a feed is verified (see the CLI's feed()). */
-async function feedStatus(root: string, maxAgeHours: number): Promise<FeedStatus> {
-  if (!existsSync(join(root, "feed", "verified"))) return unverified("no feed: none is stored in the cache");
-  const loaded = await loadFeed({ cacheDir: root, verifier, maxAgeHours, engineVersion: ENGINE_VERSION });
-  if (!loaded.status.signature_verified) return loaded.status;
-  // loadFeed trusts the signer recorded when the bundle was stored. This build cannot check it.
-  return unverified(`a stored feed bundle (${loaded.status.version}) is in the cache, but this build cannot verify signatures, so it is not used`);
+interface StoredFeed {
+  status: FeedStatus;
+  /** Overlays of the stored feed. Empty unless its signature checked out again. */
+  overlays: Overlay[];
+  warnings: string[];
+}
+
+/**
+ * The stored feed, verified again offline against the pinned trust root on every call. Overlays
+ * are passed on only when the status says verified (FR-005).
+ */
+async function storedFeed(root: string, maxAgeHours: number, verifier: () => Verifier): Promise<StoredFeed> {
+  if (!existsSync(join(root, "feed", "verified"))) return { status: unverified("no feed: none is stored in the cache"), overlays: [], warnings: [] };
+  let v: Verifier;
+  try {
+    v = verifier();
+  } catch (err) {
+    // A bad ZDH_FEED_* setting means no feed is checked, so none is used. Never a silent fallback.
+    return { status: unverified(`signature verification is not configured: ${(err as Error).message}`), overlays: [], warnings: [] };
+  }
+  const loaded = await loadFeed({ cacheDir: root, verifier: v, maxAgeHours, engineVersion: ENGINE_VERSION });
+  if (!loaded.status.signature_verified) return { status: loaded.status, overlays: [], warnings: [] };
+  const parsed = parseOverlays(loaded.files);
+  return { status: loaded.status, overlays: parsed.overlays, warnings: parsed.refused.map((r) => r.reason) };
 }
 
 const addFormats = addFormatsModule as unknown as (ajv: Ajv2020) => void;
@@ -99,7 +116,8 @@ const findingInput = z.object({
 
 /** The Zero-Day Hat MCP server: the four v0.1 tools of contracts/mcp-tools.md over the engine. */
 export function createServer(options: ServerOptions): McpServer {
-  const { cwd, cacheRoot: root, maxFeedAgeHours = 48 } = options;
+  const { cwd, cacheRoot: root, maxFeedAgeHours = 48, verifier = feedVerifierFromEnv } = options;
+  const feed = () => storedFeed(root, maxFeedAgeHours, verifier);
   const server = new McpServer({ name: "zero-day-hat", version: SERVER_VERSION });
 
   server.registerTool(
@@ -119,14 +137,15 @@ export function createServer(options: ServerOptions): McpServer {
         if (fingerprint !== undefined && !validFingerprint(fingerprint)) {
           throw new ToolError("ERROR", `fingerprint does not match schemas/fingerprint.schema.json: ${ajv.errorsText(validFingerprint.errors)}`);
         }
-        const status = await feedStatus(root, maxFeedAgeHours);
+        const { status, overlays, warnings } = await feed();
         const osv = createOsvClient({ cacheDir: join(root, "osv"), fetch: options.fetch });
         const repoPath = fingerprint === undefined ? resolve(cwd, path ?? ".") : undefined;
         const result = await scan(
           repoPath === undefined
-            ? { fingerprint: fingerprint as unknown as Parameters<typeof scan>[0]["fingerprint"], osv, feed: status, overlays: [] }
-            : { path: repoPath, osv, feed: status, overlays: [] },
+            ? { fingerprint: fingerprint as unknown as Parameters<typeof scan>[0]["fingerprint"], osv, feed: status, overlays }
+            : { path: repoPath, osv, feed: status, overlays },
         );
+        result.warnings.push(...warnings);
         if (repoPath !== undefined && result.findings.length === 0) {
           // Contract: LOCKFILE_INVALID only when no lockfile could be read at all. The engine reports
           // an unreadable lockfile as a problem with this wording (fingerprint/index.ts).
@@ -178,8 +197,8 @@ export function createServer(options: ServerOptions): McpServer {
     ({ id, path }) =>
       run(async () => {
         const { finding } = lookup(id, path);
-        const status = await feedStatus(root, maxFeedAgeHours);
-        return explainFinding(finding, { osvCacheDir, overlays: [], feed_version: status.version });
+        const { status, overlays } = await feed();
+        return explainFinding(finding, { osvCacheDir, overlays, feed_version: status.version });
       }),
   );
 
@@ -193,9 +212,9 @@ export function createServer(options: ServerOptions): McpServer {
     ({ id, path }) =>
       run(async () => {
         const { repoPath, finding } = lookup(id, path);
-        const status = await feedStatus(root, maxFeedAgeHours);
+        const { status, overlays } = await feed();
         const record = (await cachedAdvisory(osvCacheDir, finding))?.record ?? null;
-        return proposeFix(finding, repoPath, record, { overlay: joinedOverlay(finding, [], status.version) });
+        return proposeFix(finding, repoPath, record, { overlay: joinedOverlay(finding, overlays, status.version) });
       }),
   );
 
@@ -204,7 +223,7 @@ export function createServer(options: ServerOptions): McpServer {
     {
       description: "Report the feed in use: version, whether its signature was verified, age, tiers and engine compatibility, or why no feed is used.",
     },
-    () => run(() => feedStatus(root, maxFeedAgeHours)),
+    () => run(async () => (await feed()).status),
   );
 
   return server;
