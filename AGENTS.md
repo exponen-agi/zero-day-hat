@@ -83,6 +83,7 @@ Turn a vague ask into something verifiable, then loop until verified.
 | Doc coherence gate | `node scripts/check-doc-coherence.js --strict` |
 | Skill gate | `node scripts/check-skills.js skills --strict` |
 | Eval gate | `node scripts/check-evals.js evals --strict` |
+| LLM triage eval (offline, fake provider) | `npm run eval:triage` |
 | Tracing name gate | `node scripts/check-semconv.js templates/tracing --strict` |
 | All gates | `npm run check` |
 | Install (once) | `npm ci` |
