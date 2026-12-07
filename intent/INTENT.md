@@ -62,7 +62,9 @@ Two repositories, both ours:
 ## Deployment shapes
 
 - **Self-hosted:** MCP server, scheduler, collector and Git all inside the client network.
-  The only outbound traffic is downloading the signed feed. Air-gapped sites copy it in.
+  Outbound traffic is limited to the signed feed download, OSV advisory lookups (ecosystem and
+  package name only, cached), and optional LLM calls with structured fields. Air-gapped sites
+  copy the feed in, and `zdh scan --offline` makes no OSV request and uses only the local cache.
 - **Managed:** the client connects an agent to a hosted MCP server over HTTPS and OAuth.
   Only package names, versions and runtime facts leave the client. A narrowly scoped GitHub App
   opens the PR after the user approves in their own agent.
