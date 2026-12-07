@@ -1,5 +1,14 @@
 # Zero-Day Hat Constitution
 
+<!-- Sync Impact Report
+Version change: 1.0.0 -> 1.1.0 (MINOR: principle II materially expanded)
+Modified principles: II Local First. Adds OSV advisory lookups and states what is sent.
+Added sections: none. Removed sections: none.
+Templates reviewed: plan-template.md (Constitution Check is filled per plan, no change needed).
+Follow-up: AGENTS.md, docs/architecture.md, docs/deployment.md and the 001 spec and plan
+point to principle II instead of restating it.
+-->
+
 Source of truth for product intent is [intent/INTENT.md](../../intent/INTENT.md). This
 constitution turns its principles into gates that every spec, plan and task list is checked
 against. Operating rules for coding agents are in [AGENTS.md](../../AGENTS.md).
@@ -12,9 +21,22 @@ This project stores only overlays keyed by advisory ID, and each overlay MUST ci
 evidence link. Features that copy advisory databases are rejected.
 
 ### II. Local First
-Scanning and analysis run where the code runs. The engine MUST NOT send source code off the
-machine. Allowed outbound traffic is downloading the signed feed and calling an LLM with
-structured fields only. Any new network call needs a spec amendment.
+Scanning and analysis run where the code runs. The engine MUST NOT send source code, file
+paths, file contents or repository names off the machine. Allowed outbound traffic is exactly:
+
+- Downloading the signed feed.
+- Advisory lookups to `api.osv.dev`. A package lookup sends the ecosystem and the package name
+  and nothing else: no version, no path, no repository name. Names are those of every dependency
+  in a supported lockfile, so private or internal package names, and the fake names in a scanned
+  repository's test fixtures, are sent too. An advisory lookup by ID sends only that ID.
+  Responses are cached on the user's machine, never in a repository. `zdh scan --offline` makes
+  no OSV request and uses the cache only. `explain_finding` and `zdh explain` read the cache
+  and never call the network.
+- Calling an LLM with structured fields only.
+
+The benchmark command `replay:verify` also sends a package version, taken from the checked-in
+dataset and never from a scanned repository. Any other outbound destination or field needs a
+spec amendment.
 
 ### III. A Person Approves Every Fix
 Fixes follow a fixed path: dry run, explicit approval, new branch, pull request, CI must pass.
@@ -76,4 +98,4 @@ principle changed and why, and bump the version: MAJOR for removing or redefinin
 MINOR for adding one or materially expanding guidance, PATCH for wording. Reviewers verify
 compliance on every pull request.
 
-**Version**: 1.0.0 | **Ratified**: 2026-11-07 | **Last Amended**: 2026-11-07
+**Version**: 1.1.0 | **Ratified**: 2026-11-07 | **Last Amended**: 2026-12-07

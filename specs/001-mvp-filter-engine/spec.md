@@ -122,8 +122,9 @@ A user installs the skill, which sets up a scheduled job that calls `feed_status
 - **FR-006**: The engine MUST expose `scan`, `explain_finding`, `propose_fix` and `feed_status` over MCP
   as defined in [contracts/mcp-tools.md](contracts/mcp-tools.md), and the same commands in a CLI.
 - **FR-007**: `propose_fix` MUST NOT write to the repository or contact a Git host.
-- **FR-008**: The engine MUST NOT send source code off the machine. Outbound traffic is limited to the
-  feed download, OSV lookups and LLM calls with structured fields.
+- **FR-008**: The engine MUST NOT send source code, file paths or repository names off the machine.
+  Outbound traffic is limited to what [constitution principle II](../../.specify/memory/constitution.md)
+  allows: the feed download, OSV lookups and LLM calls with structured fields.
 - **FR-009**: The engine MUST work with the LLM disabled. When enabled, the LLM MUST see only findings
   that survived deterministic stages, and results MUST be cached by advisory ID and overlay version.
 - **FR-010**: Findings MUST validate against `schemas/finding.schema.json`.
