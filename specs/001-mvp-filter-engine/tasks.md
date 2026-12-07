@@ -21,7 +21,7 @@
 
 - [x] T004 Resolve [NEEDS CLARIFICATION] items FR-013, FR-014, FR-016 or record the v0.1 defaults in spec.md
 - [x] T005 Verify OSV access method, library choices and MCP SDK per research.md, update research.md
-- [ ] T006 [P] Define TypeScript types generated from `schemas/*.schema.json` in `packages/engine/src/types/`
+- [x] T006 [P] Define TypeScript types generated from `schemas/*.schema.json` in `packages/engine/src/types/` (PR #13, open)
 - [x] T007 ~~Implement finding and stage model with mandatory drop reasons in `packages/engine/src/findings.ts`~~
 
 **Checkpoint**: Types and finding model ready.
@@ -59,9 +59,9 @@ done, see research.md. `packages/engine/src/scan.ts` is stage 1 only and is not 
 **Goal**: Only verified feeds influence results.
 
 - [x] T023 [P] [US2] ~~Tests with good, tampered and unsigned bundle fixtures in `packages/engine/tests/unit/verify.test.ts`~~
-- [ ] T024 [US2] Verifier interface and first implementation in `packages/engine/src/feed/verify.ts`. The interface
+- [x] T024 [US2] Verifier interface and first implementation in `packages/engine/src/feed/verify.ts`. The interface
   and the cosign keyless adapter exist, with the Sigstore call injected and tested with stubs. Open until
-  T044 adds the library
+  T044 adds the library. Built in PR #15 (open); not verified against a real feed
 - [x] T025 [US2] ~~Bundle loader with last-good fallback in `packages/engine/src/feed/load.ts`~~
 - [x] T026 [US2] ~~`feed_status` in engine and CLI~~
 - [x] T027 [P] [US2] Contract test: a manifest built by the feed repo's `scripts/build_bundle.py` validates against `schemas/bundle-manifest.schema.json` and passes `checkBundle`. It skips in CI
@@ -70,14 +70,14 @@ done, see research.md. `packages/engine/src/scan.ts` is stage 1 only and is not 
 - [x] T040 [US2] Feed download from GitHub release assets, with an offline copy-in path for air-gapped sites. Test first
 - [x] T041 [US2] ~~Overlay validation against `schemas/overlay.schema.json` at load; invalid overlays are refused and logged. Test first~~
 - [x] T043 [US2] Refuse a feed older than the last verified one (rollback protection). Test first
-- [ ] T044 [US2] Decide and add the Sigstore verification dependency (options in research.md). Test first
+- [x] T044 [US2] Decide and add the Sigstore verification dependency (options in research.md). Test first. `@sigstore/verify` chosen 2026-12-07; built in PR #15 (open)
 
 ## Phase 5: User Story 3 - Explain and propose fix (P2)
 
 - [x] T029 [P] [US3] Test: `propose_fix` leaves working tree byte-identical in `packages/engine/tests/integration/propose-fix.test.ts`
 - [x] T030 [P] [US3] `explain_finding` in `packages/engine/src/explain.ts`
 - [x] T031 [US3] `propose_fix` for dependency bumps in `packages/engine/src/fix/propose.ts`
-- [ ] T032 [US3] Optional LLM triage of survivors with cache in `packages/engine/src/llm/` (works when disabled)
+- [x] T032 [US3] Optional LLM triage of survivors with cache in `packages/engine/src/llm/` (works when disabled). Built in PR #14 (open); the real provider and the CLI and MCP wiring are NOT done
 - [x] T039 [US3] CLI commands for `explain_finding` and `propose_fix` in `packages/cli/`. Test first
 
 ## Phase 6: User Story 4 - MCP server and skill (P3)
