@@ -59,7 +59,7 @@ Each stage is specified in [Filtering pipeline](filtering-pipeline.md). How much
 
 ## Trust boundaries
 
-- The feed publisher never sees your code. In self-hosted mode the only inbound data is the signed feed. The only other outbound call is to an LLM, with structured fields.
+- The feed publisher never sees your code. In self-hosted mode the only inbound data is the signed feed. What the engine sends out, which is package names to OSV and structured fields to an LLM, is listed in [constitution principle II](../.specify/memory/constitution.md).
 - Feed content is untrusted until its signature is verified.
 - The learning loop can only propose. It cannot edit guardrails or the approval gate.
 - A person approves every fix. Fixes land on a new branch as a PR, never on a default branch.

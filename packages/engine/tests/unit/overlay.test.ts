@@ -28,7 +28,7 @@ test("no overlay is a result with a reason, not an error", () => {
 
 test("an overlay without evidence is refused with a reason and never joined", () => {
   const bad = [
-    overlay({ id: "EXAMPLE-0002", aliases: [], evidence: [] }),
+    overlay({ id: "EXAMPLE-0002", aliases: [], evidence: [] as never }),
     overlay({ id: "EXAMPLE-0003", aliases: [], evidence: undefined as never }),
     overlay({ id: "EXAMPLE-0004", aliases: [], evidence: [{ url: "", title: "t", retrieved: "2026-11-07" }] }),
   ];

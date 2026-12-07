@@ -72,7 +72,7 @@ async function verifyCandidate(dir: string, options: LoadFeedOptions) {
   if (!checked.ok) throw new Error(checked.reason);
   const needs = checked.manifest.min_engine_version;
   if (!compatible(options.engineVersion, needs)) throw new Error(`it needs engine ${needs} or newer, this is ${options.engineVersion}`);
-  return { manifestBytes, bundleBytes, signer: signed.signer, manifest: checked.manifest, files: checked.files };
+  return { manifestBytes, bundleBytes, signature, signer: signed.signer, manifest: checked.manifest, files: checked.files };
 }
 
 function compatible(engineVersion: string, minEngineVersion: string): boolean {
@@ -80,22 +80,31 @@ function compatible(engineVersion: string, minEngineVersion: string): boolean {
 }
 
 /**
- * The stored bundle was signature-checked when it was stored, and the signer was recorded. Here
- * only the hashes are checked again, so this works offline whatever the signing scheme needs.
+ * The stored bundle is verified again every time it is read: the stored signature over the
+ * stored manifest, then the hashes. Nothing recorded at storing time is trusted, so a bundle
+ * edited in the cache, or stored by a build that checked less, is not used. The pinned trust
+ * root makes this work offline.
  */
-function readStored(dir: string): { verified?: Verified; failure?: string } {
-  let manifestBytes: Buffer, bundleBytes: Buffer, signer: unknown;
+async function readStored(dir: string, verifier: Verifier): Promise<{ verified?: Verified; failure?: string }> {
+  let manifestBytes: Buffer, bundleBytes: Buffer;
   try {
     manifestBytes = readFileSync(join(dir, "manifest.json"));
     bundleBytes = readFileSync(join(dir, "bundle.tar.gz"));
-    signer = JSON.parse(readFileSync(join(dir, "verified.json"), "utf8")).signer;
   } catch {
     return {}; // nothing stored yet
   }
+  const refused = (reason: string) => ({ failure: `stored feed bundle refused: ${reason}` });
+  let signature: Buffer;
+  try {
+    signature = readFileSync(join(dir, SIGNATURE));
+  } catch {
+    return refused(`it has no stored signature (${SIGNATURE}); run feed-update to fetch the release again`);
+  }
+  const signed = await verifier.verify(manifestBytes, signature);
+  if (!signed.ok || !signed.signer) return refused(signed.reason || "its signature was not verified");
   const checked = checkBundle(manifestBytes, bundleBytes);
-  if (!checked.ok) return { failure: `stored feed bundle refused: ${checked.reason}` };
-  if (typeof signer !== "string" || !signer) return { failure: "stored feed bundle refused: no recorded signer" };
-  return { verified: { manifest: checked.manifest, files: checked.files, signer } };
+  if (!checked.ok) return refused(checked.reason);
+  return { verified: { manifest: checked.manifest, files: checked.files, signer: signed.signer } };
 }
 
 /**
@@ -122,7 +131,7 @@ function compareFeeds(candidate: Manifest, current: Manifest): "newer" | "same" 
 export async function loadFeed(options: LoadFeedOptions): Promise<LoadedFeed> {
   const { candidateDir, cacheDir, maxAgeHours, engineVersion, now = new Date() } = options;
   const storeDir = join(cacheDir, "feed", "verified");
-  const stored = readStored(storeDir);
+  const stored = await readStored(storeDir, options.verifier);
   let verified: Verified | undefined;
   let failure: string | null = null;
 
@@ -141,6 +150,8 @@ export async function loadFeed(options: LoadFeedOptions): Promise<LoadedFeed> {
         mkdirSync(incoming, { recursive: true });
         writeFileSync(join(incoming, "manifest.json"), c.manifestBytes);
         writeFileSync(join(incoming, "bundle.tar.gz"), c.bundleBytes);
+        writeFileSync(join(incoming, SIGNATURE), c.signature);
+        // A record for people. It is never read back: readStored verifies the signature again.
         writeFileSync(join(incoming, "verified.json"), JSON.stringify({ signer: c.signer, verified_at: now.toISOString() }));
         rmSync(storeDir, { recursive: true, force: true });
         renameSync(incoming, storeDir);

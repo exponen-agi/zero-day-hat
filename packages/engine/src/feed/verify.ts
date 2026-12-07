@@ -1,5 +1,9 @@
 import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
+import { bundleFromJSON, isBundleWithMessageSignature } from "@sigstore/bundle";
+import { TrustedRoot } from "@sigstore/protobuf-specs";
+import { toSignedEntity, toTrustMaterial, Verifier as SigstoreVerifier } from "@sigstore/verify";
 
 export interface VerifyResult {
   ok: boolean;
@@ -159,49 +163,56 @@ export function checkBundle(manifestBytes: Uint8Array, bundleBytes: Uint8Array):
   }
 }
 
-/**
- * The shape of `verify(bundle, data, options)` from the `sigstore` npm package. The engine does
- * not depend on that package: the caller passes the function in.
- */
-export type SigstoreVerify = (
-  bundle: any,
-  data: Buffer,
-  options: { certificateIdentityURI: string; certificateIssuer: string },
-) => Promise<{ identity?: { subjectAlternativeName?: string } }>;
+/** The committed Sigstore public-good trusted root, with its provenance and refresh steps in `trust/README.md`. */
+const PINNED_TRUSTED_ROOT = new URL("../../trust/sigstore-trusted-root.json", import.meta.url);
+
+/** The pinned trusted root as parsed JSON. Throws if the file is missing or not JSON. */
+export function pinnedTrustedRoot(): unknown {
+  return JSON.parse(readFileSync(PINNED_TRUSTED_ROOT, "utf8"));
+}
 
 export interface CosignKeylessOptions {
-  verify: SigstoreVerify;
+  /** A Sigstore `trusted_root.json` as parsed JSON: the CAs and logs this verifier accepts. Use `pinnedTrustedRoot()`. */
+  trustedRoot: unknown;
   /**
    * Regular expression the signing certificate's identity must match, for example the feed's
-   * release workflow at any `v` tag. Sigstore matches it unanchored, so it must carry `^` and `$`.
+   * release workflow at any `v` tag. It must carry `^` and `$`: an unanchored pattern would
+   * match any identity that merely contains it.
    */
   identity: string;
-  /** OIDC issuer the certificate must name. For GitHub Actions: `https://token.actions.githubusercontent.com`. */
+  /** OIDC issuer the certificate must name, exactly. For GitHub Actions: `https://token.actions.githubusercontent.com`. */
   issuer: string;
 }
 
 /**
- * Cosign keyless (FR-016). The signature is a Sigstore bundle, the JSON file that
- * `cosign sign-blob --bundle` writes. A detached `.sig` plus `.pem` pair is not enough.
+ * Cosign keyless (FR-016), checked offline with `@sigstore/verify` against a pinned trusted
+ * root. The signature is a Sigstore bundle, the JSON file that `cosign sign-blob --bundle`
+ * writes. A detached `.sig` plus `.pem` pair is not enough. A bundle is accepted only when the
+ * certificate chains to the trusted root, the transparency log entry is valid, the signature is
+ * over exactly these artifact bytes, and the certificate's identity and issuer match the policy.
  */
 export function cosignKeylessVerifier(options: CosignKeylessOptions): Verifier {
-  const { verify, identity, issuer } = options;
+  const { identity, issuer } = options;
   if (!identity.startsWith("^") || !identity.endsWith("$")) throw new Error("identity must be an anchored pattern (^...$)");
   if (!issuer) throw new Error("issuer is required");
+  let sigstore: SigstoreVerifier;
+  try {
+    const root = TrustedRoot.fromJSON(options.trustedRoot);
+    // An empty root would reject everything anyway, but say why instead of "no matching certificate authority".
+    if (!root.certificateAuthorities.length || !root.tlogs.length) throw new Error("it lists no certificate authority or no transparency log");
+    sigstore = new SigstoreVerifier(toTrustMaterial(root));
+  } catch (err) {
+    throw new Error(`trusted root is not usable: ${(err as Error).message}`);
+  }
+  const subjectAlternativeName = new RegExp(identity);
   const refuse = (reason: string): VerifyResult => ({ ok: false, signer: null, reason });
   return {
     async verify(artifact, signature) {
-      let bundle: unknown;
       try {
-        bundle = JSON.parse(Buffer.from(signature).toString("utf8"));
-      } catch {
-        return refuse("signature is not a Sigstore bundle (not JSON)");
-      }
-      try {
-        const signer = await verify(bundle, Buffer.from(artifact), {
-          certificateIdentityURI: identity,
-          certificateIssuer: issuer,
-        });
+        const bundle = bundleFromJSON(JSON.parse(Buffer.from(signature).toString("utf8")));
+        // A DSSE envelope or public-key bundle would not bind these artifact bytes.
+        if (!isBundleWithMessageSignature(bundle)) return refuse("signature is not a Sigstore message-signature bundle");
+        const signer = sigstore.verify(toSignedEntity(bundle, Buffer.from(artifact)), { subjectAlternativeName, extensions: { issuer } });
         const name = signer.identity?.subjectAlternativeName;
         return name ? { ok: true, signer: name, reason: "" } : refuse("signature carries no certificate identity");
       } catch (err) {
@@ -209,4 +220,35 @@ export function cosignKeylessVerifier(options: CosignKeylessOptions): Verifier {
       }
     },
   };
+}
+
+/**
+ * The signer the feed repository's `release.yml` produces (cosign keyless through GitHub
+ * Actions OIDC). Unconfirmed: that workflow has never run, so the real certificate identity is
+ * not yet seen. Override with ZDH_FEED_IDENTITY and ZDH_FEED_ISSUER if it differs.
+ */
+export const DEFAULT_FEED_IDENTITY =
+  "^https://github\\.com/exponen-agi/zero-day-hat-feed/\\.github/workflows/release\\.yml@refs/tags/v.*$";
+export const DEFAULT_FEED_ISSUER = "https://token.actions.githubusercontent.com";
+
+/**
+ * The verifier the CLI and MCP server use. Policy comes from ZDH_FEED_IDENTITY (anchored regular
+ * expression) and ZDH_FEED_ISSUER, defaulting to the feed repository's release workflow. The
+ * trust root is the pinned one unless ZDH_FEED_TRUSTED_ROOT names another file (a private
+ * Sigstore deployment). A bad setting throws: no feed is ever checked under a policy the user
+ * did not mean.
+ */
+export function feedVerifierFromEnv(env: Record<string, string | undefined> = process.env): Verifier {
+  const file = env.ZDH_FEED_TRUSTED_ROOT;
+  let trustedRoot: unknown;
+  try {
+    trustedRoot = file ? JSON.parse(readFileSync(file, "utf8")) : pinnedTrustedRoot();
+  } catch (err) {
+    throw new Error(`trusted root ${file ?? "(pinned)"} cannot be read: ${(err as Error).message}`);
+  }
+  return cosignKeylessVerifier({
+    trustedRoot,
+    identity: env.ZDH_FEED_IDENTITY || DEFAULT_FEED_IDENTITY,
+    issuer: env.ZDH_FEED_ISSUER || DEFAULT_FEED_ISSUER,
+  });
 }

@@ -20,11 +20,10 @@ Decisions for Phase 0. The v0.1 defaults for ecosystems, usage depth and signing
 
 - OSV rate limits and bulk-download option. Not yet read. Licence terms per source are listed in
   the feed repo's `NOTICE`.
-- Signature tooling behaviour. Open: which Sigstore verification library the engine uses (T044).
-  The verifier takes the Sigstore call injected, so no library is a dependency yet. The options:
-  `sigstore`, which fetches the trust root over the network (about 43 packages), or
-  `@sigstore/verify` with a pinned trusted root (about 4 packages, works offline). Either one
-  raises the Node minimum to 22.22.2.
+- Signature tooling behaviour. Decided (T044): `@sigstore/verify` with a pinned trusted root,
+  which works offline, not the `sigstore` client (about 43 packages, fetches the trust root
+  over the network). It raises the Node minimum to 22.22.2. Still to confirm: that the real
+  feed's first signed release verifies under the default identity policy.
 - Existing tools to compare against in the replay (OSV-Scanner guided remediation, Dependabot):
   see the competitive facts in the project docs once written. No numbers are claimed here.
 
@@ -43,7 +42,7 @@ Each line says what was run, not what is assumed.
 | Range evaluation | The algorithm in the OSV schema's evaluation section, with `0` treated as "before every version" | Unit tests, replay run |
 | Schema validation in tests | `ajv` (2020-12 build) with `ajv-formats` | Contract test |
 
-Still open from the list above: the Sigstore library, OSV rate limits, and how the
+Still open from the list above: OSV rate limits, and how the
 first scan of a large repository performs (one request per package is unmeasured).
 
 ## Lockfiles supported in v0.1 (T012)

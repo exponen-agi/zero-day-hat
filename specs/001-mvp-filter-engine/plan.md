@@ -13,9 +13,9 @@ replay benchmark measures whether the filter hides real cases. The LLM is option
 
 ## Technical Context
 
-**Language/Version**: TypeScript on Node 22.18+ (engine, MCP server, CLI). Python 3.13 with `uv` (feed pipeline, later in v0.1 scope only for the schema validator). The bundle builder already exists in the feed repo (`scripts/build_bundle.py`).
+**Language/Version**: TypeScript on Node 22.22.2+ (engine, MCP server, CLI). Python 3.13 with `uv` (feed pipeline, later in v0.1 scope only for the schema validator). The bundle builder already exists in the feed repo (`scripts/build_bundle.py`).
 
-**Primary Dependencies**: `@modelcontextprotocol/server` 2.4.0 with `zod` 4 for the MCP server over stdio (see [research.md](research.md)), `semver` and `@renovatebot/pep440` for version order, `yaml` to read overlays (they ship as YAML; parsed with the YAML 1.2 core schema so dates stay strings), and `ajv` with `ajv-formats` at runtime to validate overlays at load and in tests. No Sigstore library yet: the verifier takes the Sigstore call injected, and the choice is open in [research.md](research.md).
+**Primary Dependencies**: `@modelcontextprotocol/server` 2.4.0 with `zod` 4 for the MCP server over stdio (see [research.md](research.md)), `semver` and `@renovatebot/pep440` for version order, `yaml` to read overlays (they ship as YAML; parsed with the YAML 1.2 core schema so dates stay strings), and `ajv` with `ajv-formats` at runtime to validate overlays at load and in tests. `@sigstore/verify` 4.1.4 (with `@sigstore/bundle` and `@sigstore/protobuf-specs`, pinned exactly) checks feed signatures offline against a pinned trusted root (T044, decided by the maintainer). The tests use `@sigstore/mock` as a dev dependency.
 
 **Storage**: Files only. Verified feed bundle cache and OSV cache under a user cache directory.
 
@@ -38,7 +38,7 @@ Against [.specify/memory/constitution.md](../../.specify/memory/constitution.md)
 | Principle | Status | Note |
 | :-- | :-- | :-- |
 | I Relevance over coverage | Pass | Overlays only, no advisory copies |
-| II Local first | Pass | Egress limited to feed, OSV, structured LLM calls. Test T010 blocks others |
+| II Local first | Pass | Egress limited to what principle II lists (feed, OSV package names, structured LLM calls). Test T010 blocks others |
 | III Person approves every fix | Pass | `propose_fix` is read-only. `apply_fix` deferred to v0.3 |
 | IV Never silently hide | Pass | Dropped findings are first-class records |
 | V Signed knowledge | Pass | Verifier gates every load. cosign keyless (FR-016) |
@@ -86,7 +86,7 @@ there is no build step, no bundler and no extra test framework. `npm test` is `n
 `npm run typecheck` is `tsc --noEmit`. Sources use only syntax that can be erased
 (`erasableSyntaxOnly`), and imports name the `.ts` file. Bun was the alternative. It was not
 chosen because the code must stay Node-compatible anyway and Node alone covers build and test.
-The cost: the minimum is Node 22.18, not 22.0. A compile step to JavaScript is added when the
+The cost: the minimum is Node 22.22.2, not 22.0. Type stripping needs 22.18, and the Sigstore verification libraries (T044) need 22.22.2. A compile step to JavaScript is added when the
 packages are first published.
 
 ## Design decisions
@@ -117,7 +117,21 @@ packages are first published.
   the identity `^https://github\.com/exponen-agi/zero-day-hat-feed/\.github/workflows/release\.yml@refs/tags/v.*$`
   with the issuer `https://token.actions.githubusercontent.com`.
 - Verifier interface: `verify(bundle, signature) -> {ok, signer, reason}`. The first
-  implementation is cosign keyless (FR-016). A project key stays possible behind the interface.
+  implementation is cosign keyless (FR-016), using `@sigstore/verify` with the Sigstore
+  public-good trusted root committed in `packages/engine/trust/` (provenance and refresh steps in
+  its README). It works offline. A project key stays possible behind the interface.
+- Verification policy: the certificate chains to the trusted root, the transparency log entry is
+  valid, the signature is over exactly the manifest bytes (a bundle that signs a DSSE envelope is
+  refused), the certificate identity matches an anchored regular expression and the issuer
+  matches exactly. Both are configurable with `ZDH_FEED_IDENTITY` and `ZDH_FEED_ISSUER`, and the
+  trust root with `ZDH_FEED_TRUSTED_ROOT`. A bad setting means no feed is verified.
+- **Unconfirmed**: the default identity is what the feed repo's `release.yml` and README
+  document. That workflow has never run, so the real certificate identity has not been seen.
+  Until a real release verifies, treat the default as a hypothesis. The tests prove the
+  verification logic with a fake Sigstore (`@sigstore/mock`), not that the production feed
+  verifies.
+- The stored feed keeps its signature and is verified again on every load, so nothing recorded
+  at storing time is trusted.
 - Cache key for LLM results: `advisory_id + overlay_updated + prompt_version`.
 
 ## Complexity Tracking

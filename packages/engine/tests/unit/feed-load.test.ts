@@ -50,15 +50,79 @@ test("a good signed bundle is loaded and feed_status shows it verified (US2 scen
   }
 });
 
-test("the last verified bundle is served again when there is no new candidate", async () => {
+test("the last verified bundle is served again when there is no new candidate, checked again offline", async () => {
   const s = setup();
   try {
     await s.load(s.candidate("feed-good"));
-    // The stored bundle is not signature-checked again, so this works offline.
-    const r = await s.load(undefined, { verifier: badSignature });
+    const r = await s.load(undefined);
     assert.equal(r.status.signature_verified, true);
+    assert.equal(r.status.signer, "stub-signer");
     assert.equal(r.status.failure, null);
     assert.equal(r.files.size, 1);
+  } finally {
+    s.done();
+  }
+});
+
+test("the stored bundle is verified again on every load, with the signature that was stored with it", async () => {
+  const s = setup();
+  try {
+    await s.load(s.candidate("feed-good"));
+    const seen: Uint8Array[][] = [];
+    const watching: Verifier = { verify: async (artifact, signature) => (seen.push([artifact, signature]), { ok: true, signer: "again", reason: "" }) };
+    const r = await s.load(undefined, { verifier: watching });
+    assert.equal(r.status.signer, "again");
+    assert.equal(seen.length, 1);
+    const dir = join(s.cacheDir, "feed", "verified");
+    assert.deepEqual(seen[0]![0], readFileSync(join(dir, "manifest.json")));
+    assert.deepEqual(seen[0]![1], readFileSync(join(dir, "manifest.json.sigstore.json")));
+  } finally {
+    s.done();
+  }
+});
+
+test("a stored bundle whose signature no longer verifies is not used, and says why", async () => {
+  const s = setup();
+  try {
+    await s.load(s.candidate("feed-good"));
+    const r = await s.load(undefined, { verifier: badSignature });
+    assert.equal(r.status.signature_verified, false);
+    assert.equal(r.status.version, null);
+    assert.equal(r.files.size, 0);
+    assert.equal(r.manifest, null);
+    assert.match(r.status.failure!, /stored feed bundle refused: stub says no/);
+  } finally {
+    s.done();
+  }
+});
+
+test("a stored bundle with no stored signature, as an older build wrote it, is not used", async () => {
+  const s = setup();
+  try {
+    await s.load(s.candidate("feed-good"));
+    rmSync(join(s.cacheDir, "feed", "verified", "manifest.json.sigstore.json"));
+    const r = await s.load(undefined);
+    assert.equal(r.status.signature_verified, false);
+    assert.equal(r.files.size, 0);
+    assert.match(r.status.failure!, /stored feed bundle refused: .*no stored signature/);
+  } finally {
+    s.done();
+  }
+});
+
+test("a stored manifest edited after storing fails the signature check, not just the hash check", async () => {
+  const s = setup();
+  try {
+    await s.load(s.candidate("feed-good"));
+    // Verifier that, like a real one, accepts only the exact manifest bytes it saw at download.
+    const original = readFileSync(join(s.cacheDir, "feed", "verified", "manifest.json"));
+    const strict: Verifier = {
+      verify: async (artifact) => (Buffer.compare(Buffer.from(artifact), original) === 0 ? { ok: true, signer: "stub-signer", reason: "" } : { ok: false, signer: null, reason: "manifest changed" }),
+    };
+    writeFileSync(join(s.cacheDir, "feed", "verified", "manifest.json"), original.toString().replace("0.0.0", "9.9.9"));
+    const r = await s.load(undefined, { verifier: strict });
+    assert.equal(r.status.signature_verified, false);
+    assert.equal(r.files.size, 0);
   } finally {
     s.done();
   }

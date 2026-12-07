@@ -8,6 +8,7 @@ import {
   createOsvClient,
   downloadFeed,
   explainFinding,
+  feedVerifierFromEnv,
   findFinding,
   importFeed,
   joinedOverlay,
@@ -36,13 +37,10 @@ feed-update is the only command that downloads the feed (a GitHub release, defau
 --from-dir takes the release files from a directory instead. A feed is used only once verified.
 Exit codes: scan 0 nothing surfaced, 1 surfaced findings; the others 0 on success; 2 error,
 and feed-update 2 when the release was refused.
-Cache: $ZDH_CACHE_DIR, else the OS cache directory plus zero-day-hat.`;
+Cache: $ZDH_CACHE_DIR, else the OS cache directory plus zero-day-hat.
+Feed signer policy: $ZDH_FEED_IDENTITY (anchored regular expression), $ZDH_FEED_ISSUER and, for a
+private Sigstore, $ZDH_FEED_TRUSTED_ROOT. The defaults are the feed repository's release workflow.`;
 
-// No Sigstore library is installed yet, so no signature can be checked. Every feed is refused,
-// and scan runs match only. When a real verifier is added, set VERIFIER_AVAILABLE with it.
-const VERIFIER_AVAILABLE = false;
-const UNAVAILABLE = "signature verification is not available in this build";
-const verifier: Verifier = { verify: async () => ({ ok: false, signer: null, reason: UNAVAILABLE }) };
 const ENGINE_VERSION: string = JSON.parse(readFileSync(new URL("../../engine/package.json", import.meta.url), "utf8")).version;
 
 const unverified = (failure: string): FeedStatus => ({
@@ -62,15 +60,15 @@ async function feed(root: string, feedDir: string | undefined, maxAgeHours: numb
   if (feedDir === undefined && !existsSync(join(root, "feed", "verified"))) {
     return { status: unverified("no feed: none was given with --feed-dir and none is stored in the cache"), overlays: [], warnings: [] };
   }
+  let verifier: Verifier;
+  try {
+    verifier = feedVerifierFromEnv();
+  } catch (err) {
+    // A bad ZDH_FEED_* setting means no feed is checked, so none is used. Never a silent fallback.
+    return { status: unverified(`signature verification is not configured: ${(err as Error).message}`), overlays: [], warnings: [] };
+  }
   const loaded = await loadFeed({ candidateDir: feedDir, cacheDir: root, verifier, maxAgeHours, engineVersion: ENGINE_VERSION });
   if (!loaded.status.signature_verified) return { status: loaded.status, overlays: [], warnings: [] };
-  // Only a stored bundle can get here: loadFeed trusts the signer recorded when it was stored.
-  // This build cannot have stored it and cannot check it, so it is not used or called verified.
-  if (!VERIFIER_AVAILABLE) {
-    const stored = `a stored feed bundle (${loaded.status.version}) is in the cache, but this build cannot verify signatures, so it is not used`;
-    // Keep why a candidate was refused, if one was given.
-    return { status: unverified(loaded.status.failure ? `${loaded.status.failure}; ${stored}` : stored), overlays: [], warnings: [] };
-  }
   const parsed = parseOverlays(loaded.files);
   return { status: loaded.status, overlays: parsed.overlays, warnings: parsed.refused.map((r) => r.reason) };
 }
