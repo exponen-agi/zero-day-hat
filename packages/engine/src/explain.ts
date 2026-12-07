@@ -29,7 +29,7 @@ export interface Explanation {
     upstream: string;
   };
   stages: { name: "match" | "usage" | "exposure"; status: Stage["status"]; reason: string }[];
-  overlay: { used: boolean; id: string | null; feed_version: string | null; evidence: Overlay["evidence"]; note: string };
+  overlay: { used: boolean; id: string | null; feed_version: string | null; evidence: Overlay["evidence"] | []; note: string };
   exploit_status: { status: Overlay["exploit_status"]; source: string };
   /** Every stage that was unknown or skipped, and why. Empty when every stage decided. */
   limits: string[];
