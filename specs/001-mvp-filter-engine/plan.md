@@ -38,7 +38,7 @@ Against [.specify/memory/constitution.md](../../.specify/memory/constitution.md)
 | Principle | Status | Note |
 | :-- | :-- | :-- |
 | I Relevance over coverage | Pass | Overlays only, no advisory copies |
-| II Local first | Pass | Egress limited to feed, OSV, structured LLM calls. Test T010 blocks others |
+| II Local first | Pass | Egress limited to what principle II lists (feed, OSV package names, structured LLM calls). Test T010 blocks others |
 | III Person approves every fix | Pass | `propose_fix` is read-only. `apply_fix` deferred to v0.3 |
 | IV Never silently hide | Pass | Dropped findings are first-class records |
 | V Signed knowledge | Pass | Verifier gates every load. cosign keyless (FR-016) |
