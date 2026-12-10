@@ -1,22 +1,44 @@
 # Why Zero-Day Hat
 
-Zero-Day Hat is pre-alpha. This page states the problem, our position against existing tools, and where it should not be used. Competitive facts are from vendor and community pages as of 2026-11 and will age. Check the linked sources.
+Why this project exists, how it compares with existing tools, and when you should not use it.
+
+## The short version
+
+- Free scanners already find known vulnerable packages. They also report many that cannot affect your code.
+- Zero-Day Hat filters those reports down, logs every drop with a reason, and lets your agent explain a finding and draft a fix.
+- It is early: it runs from source, is not packaged, and has not yet been measured on real repositories.
+
+**Status.** The engine, CLI and MCP server run from a source checkout. Nothing is published to
+npm. The feed has one signed pre-release, `v0.0.1-rc1`. What works and what is planned is in
+[`ROADMAP.md`](../ROADMAP.md). Competitor facts below are from vendor and community pages as
+of 2026-11 and will age. Check the linked sources.
 
 ## The problem
 
-Detecting known vulnerabilities is free and good. The gaps that remain for small and mid-size teams are listed in [intent/INTENT.md](../intent/INTENT.md#the-problem): noise, latency and fix friction.
+Finding known vulnerabilities is free and good. The gaps that remain for small and mid-size
+teams are listed in [intent/INTENT.md](../intent/INTENT.md#the-problem): noise, slow reaction
+and the work of fixing.
 
-## The wedge
+## What we add
 
-1. **Relevance.** Remove advisories that cannot affect this system, using a local fingerprint and, later, a runtime inventory. See [Filtering pipeline](filtering-pipeline.md).
-2. **Speed.** Watch the feed version on a schedule so a disclosure reaches your agent without someone reading advisories.
-3. **Approved fixes.** Turn a relevant finding into a dry-run diff and, after approval, a PR.
+1. **Relevance.** Drop advisories that cannot affect this system, using a local fingerprint
+   of your lockfiles. **Works today** for version matching; the usage check is **Partial**; a
+   runtime inventory is **Planned (v0.2)**. See [Filtering pipeline](filtering-pipeline.md).
+2. **Speed.** An agent skill sets up a scheduled scan with a scheduler you choose (cron, a CI
+   schedule or your agent's own), so a new disclosure reaches your agent without someone
+   reading advisories. **Partial**: the skill exists; you provide the scheduler. See
+   [`skills/zero-day-hat/SKILL.md`](../skills/zero-day-hat/SKILL.md).
+3. **Approved fixes.** Turn a relevant finding into a dry-run diff (**Works today** for a
+   direct npm dependency), and after your approval a pull request (**Planned (v0.3)**).
 
-This wedge is unproven. It holds only if the filter removes noise without hiding real issues, which the replay benchmark must show. The pass and stop criteria are in [intent/INTENT.md](../intent/INTENT.md#success-and-kill-criteria).
+This is unproven. It holds only if the filter removes noise without hiding real issues. The
+replay benchmark checks only version matching, so it cannot show that. A pilot on real
+repositories must. The go and stop criteria are in
+[intent/INTENT.md](../intent/INTENT.md#success-and-kill-criteria).
 
 ## Comparison
 
-| Tool | What it does well today | Where Zero-Day Hat differs (design intent) |
+| Tool | What it does well today | How Zero-Day Hat differs |
 | :-- | :-- | :-- |
 | Dependabot (GitHub) | Alerts and update PRs. Dependabot alerts, CodeQL and Copilot Autofix are free on public repos. On private repos, Code Security is $30 and Secret Protection $19 per active committer per month on Team and Enterprise plans ([GitHub plans](https://github.com/security/plans)) | Adds a relevance filter and a fix flow driven from your agent. Does not replace it |
 | Trivy, Grype, OSV-Scanner | Free, open source scanners. They report every matching CVE with no reachability check. OSV-Scanner offers guided remediation for npm and Maven ([overview](https://appsecsanta.com/sca-tools/open-source-sca-tools)) | Same detection input (OSV), plus filtering on top. We expect to run beside them |
@@ -26,24 +48,32 @@ This wedge is unproven. It holds only if the filter removes noise without hiding
 | Google Big Sleep and CodeMender | Research and early agents that find and patch vulnerabilities, offered as CodeMender on Google Cloud ([announcement](https://deepmind.google/blog/introducing-codemender-an-ai-agent-for-code-security/)) | They look for unknown bugs. We do not. We shrink the time from public disclosure to a verified fix |
 | Free MCP vulnerability-lookup servers | Wrap NVD, CISA KEV and OSV lookups ([list](https://mcpservers.org/topics/security-mcp)) | A lookup answers "is this CVE real". We aim to answer "does it matter here" |
 
-Reachability analysis is also sold by Contrast ([overview](https://appsecsanta.com/sca-tools/open-source-sca-tools)). Incumbents are moving into the same area, so the gap may narrow before we ship.
+Reachability analysis is also sold by Contrast ([overview](https://appsecsanta.com/sca-tools/open-source-sca-tools)). Established vendors are moving into the same area, so the gap may close.
 
 ## When NOT to use this
 
-- You have a few repos and already read and act on Dependabot alerts. The extra filter buys little.
-- You need a mature, supported, audited product today. This is pre-alpha and has no releases.
-- You want vulnerability discovery in your own code (SAST) or unknown-bug hunting. This is not that.
+- You have a few repos and already read and act on Dependabot alerts. The extra filter adds little.
+- You need a mature, supported, audited product today. This runs from source, is not
+  packaged, and has no stable release.
+- You want to find bugs in your own code (SAST) or hunt unknown bugs. This is not that.
 - Your alert volume is already low. There is no noise to remove.
-- You cannot accept an LLM in the loop at all. Triage uses one, on survivors only, as an option you would have to disable.
-- You need guaranteed coverage. A filter can be wrong. Every drop is logged so you can audit it, but dropped does not mean safe.
+- You cannot send package names to a third party. `zdh scan` asks OSV about each package
+  name unless you pass `--offline`, and the MCP server has no offline option.
+- You need guaranteed coverage. A filter can be wrong. Every drop is logged so you can
+  check it, but dropped does not mean safe.
 
-## Is it useful for SMEs
+No LLM is called today. LLM triage exists only as library code, is off by default, and never
+changes a verdict.
+
+## Is it useful for small companies
 
 Likely yes, if most of these hold:
 
 - You have many dependencies or many repos.
-- Nobody on staff is responsible for security.
+- Nobody on staff owns security.
 - AI agents add packages to your code faster than a person reviews them.
 - Your alert backlog is large and mostly ignored.
 
-Likely no for a team with a few repos where Dependabot is already read. These are hypotheses. The test on 5 to 10 real small-company repos in [intent/INTENT.md](../intent/INTENT.md#success-and-kill-criteria) decides.
+Likely no for a team with a few repos that already reads Dependabot alerts. These are
+guesses. The test on 5 to 10 real small-company repos in
+[intent/INTENT.md](../intent/INTENT.md#success-and-kill-criteria) decides.

@@ -2,7 +2,7 @@
   "name": "zero-day-hat",
   "version": "0.0.0",
   "private": true,
-  "description": "Zero-Day Hat: relevance-filtered vulnerability response for MCP-capable agents (pre-alpha, design stage).",
+  "description": "Zero-Day Hat: filters vulnerability advisories down to the ones that affect your code, for CLI and MCP-capable agents (pre-alpha).",
   "license": "MIT",
   "type": "commonjs",
   "engines": {
