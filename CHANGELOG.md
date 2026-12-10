@@ -56,6 +56,10 @@ All notable changes to this project are documented here. The format follows
 - GitHub issue and pull request templates, CODEOWNERS, Dependabot configuration and a CI
   workflow for the gates, markdown lint, link check and schema validation.
 
+### Changed
+
+- Documentation rewritten for developers new to the project: a README that states the value, shows real output and lists exactly what works today; a new getting-started guide (demo scan, signed feed, MCP setup, CI, troubleshooting); a technical design document with what leaves your machine and what is written to disk; new diagrams. Statements that said the code did not exist yet, or that claimed features not yet built (LLM triage in the scan flow, fix PRs), are corrected.
+
 ### Fixed
 
 - `intent/NEXT.md`: the known-gaps note on the skill's MCP tools and the harness2 section's
