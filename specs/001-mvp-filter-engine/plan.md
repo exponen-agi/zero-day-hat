@@ -125,11 +125,13 @@ packages are first published.
   refused), the certificate identity matches an anchored regular expression and the issuer
   matches exactly. Both are configurable with `ZDH_FEED_IDENTITY` and `ZDH_FEED_ISSUER`, and the
   trust root with `ZDH_FEED_TRUSTED_ROOT`. A bad setting means no feed is verified.
-- **Unconfirmed**: the default identity is what the feed repo's `release.yml` and README
-  document. That workflow has never run, so the real certificate identity has not been seen.
-  Until a real release verifies, treat the default as a hypothesis. The tests prove the
-  verification logic with a fake Sigstore (`@sigstore/mock`), not that the production feed
-  verifies.
+- **Confirmed on 2026-12-10**: the feed repo's first signed release, `v0.0.1-rc1` (workflow run
+  48481417273), verifies under the default identity and issuer. Its certificate identity is
+  `https://github.com/exponen-agi/zero-day-hat-feed/.github/workflows/release.yml@refs/tags/v0.0.1-rc1`
+  and the issuer is `https://token.actions.githubusercontent.com`. The bundle is a Sigstore bundle
+  v0.3 with a `messageSignature`. The identity stays configurable. The failure cases are still
+  tested with a fake Sigstore (`@sigstore/mock`), because a real release cannot be made to fail
+  in controlled ways.
 - The stored feed keeps its signature and is verified again on every load, so nothing recorded
   at storing time is trusted.
 - Cache key for LLM results: `advisory_id + overlay_updated + prompt_version`.

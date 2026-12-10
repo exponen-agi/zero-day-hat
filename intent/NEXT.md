@@ -1,7 +1,7 @@
 # Next steps
 
 > **Resume here.** This is the ordered list of what to do next, with the reasoning.
-> Last updated 2026-12-07. It owns "what is next". Milestones and exit criteria are in
+> Last updated 2026-12-10. It owns "what is next". Milestones and exit criteria are in
 > [`ROADMAP.md`](../ROADMAP.md), implementation tasks are in
 > [`specs/001-mvp-filter-engine/tasks.md`](../specs/001-mvp-filter-engine/tasks.md), and
 > product intent is in [`INTENT.md`](INTENT.md). Feed repo steps are in
@@ -49,25 +49,22 @@ outbound-traffic sentence, corrected to match principle II).
 | [#12](https://github.com/exponen-agi/zero-day-hat/pull/12) | Constitution 1.0.0 to 1.1.0: principle II allows OSV package lookups. The engine sends only the ecosystem and package name to `POST api.osv.dev/v1/query`; `replay:verify` also sends a dataset version. Responses are cached locally and `zdh scan --offline` sends nothing. The MCP server has no offline option. Test-fixture and private package names are sent | Merged 2026-12-07 after you reviewed the amendment wording |
 | [#13](https://github.com/exponen-agi/zero-day-hat/pull/13) | T006: engine types generated from `schemas/`; `npm run types:check` runs in the CI test job; only the OSV record types stay hand-written. Overlay `packages` and `evidence` are now non-empty tuples, and `proposed_fix` is null or an object | Merged 2026-12-07 |
 | [#14](https://github.com/exponen-agi/zero-day-hat/pull/14) | T032: optional LLM triage, off by default, structured fields only, cached, token budget, a fake provider and a 16-case offline eval (`npm run eval:triage`) | Merged 2026-12-07. Nothing has run against a real model |
-| [#15](https://github.com/exponen-agi/zero-day-hat/pull/15) | T024 and T044: offline verification with `@sigstore/verify` and a pinned trust root, configurable identity and issuer, the stored feed re-verified on every load, Node minimum 22.22.2, and the MCP server passes overlays from a verified feed | Merged 2026-12-07. Unverified against a real feed: the tests use `@sigstore/mock`, and the real signing identity is unconfirmed until the feed's signed-release workflow runs |
+| [#15](https://github.com/exponen-agi/zero-day-hat/pull/15) | T024 and T044: offline verification with `@sigstore/verify` and a pinned trust root, configurable identity and issuer, the stored feed re-verified on every load, Node minimum 22.22.2, and the MCP server passes overlays from a verified feed | Merged 2026-12-07. T044 is verified against a real signed bundle (feed `v0.0.1-rc1`, 2026-12-10); the failure-case tests still use `@sigstore/mock` |
 
 ### Waiting on you
 
 - Decide on a real triage provider and an API key for T032, and whether to add a `--triage` flag
   and MCP wiring. The wiring would change `contracts/mcp-tools.md`, so it was left out of PR #14.
-- Push the F-03 pre-release tag (feed
-  [PR #10](https://github.com/exponen-agi/zero-day-hat-feed/pull/10), which marks `-rc` tags as pre-releases, is merged). The session's tag
-  push was refused with HTTP 403 by the proxy, so the signed-release workflow has still never
-  run. From a clone of the feed repo, on `main`:
-
-  ```sh
-  git tag v0.0.1-rc1
-  git push origin v0.0.1-rc1
-  ```
-
-  After that run, check the real signing identity against the engine default (PR #15, merged) and report
-  back so T035 can be done. Feed side:
+- **F-03 is done (2026-12-10).** The feed repo's signed-release workflow ran on tag `v0.0.1-rc1`
+  (run 48481417273) and published a signed pre-release of 8 unreviewed LLM-drafted overlays. The
+  engine verifies it under its default identity (see [`plan.md`](../specs/001-mvp-filter-engine/plan.md)).
+  Feed side:
   [`zero-day-hat-feed/intent/NEXT.md`](https://github.com/exponen-agi/zero-day-hat-feed/blob/main/intent/NEXT.md).
+- **A stray tag `v0.0.1-rc1` was created in this repo by mistake on 2026-12-10, pointing at
+  `487164a`.** When checked with `gh api repos/exponen-agi/zero-day-hat/git/matching-refs/tags` while
+  preparing the T035 pull request, no tag existed, so it is already gone (this session did not
+  delete it, and does not know who did). If it comes back, deleting it is your decision: it would
+  otherwise count as the first tag that F-06 waits for.
 
 ## Phase A: decide and de-risk (before writing the engine)
 
@@ -104,10 +101,10 @@ Work in this order. Each step is one fresh session or subagent, and one small PR
    done 2026-11-19 (`zdh feed-update` downloads or imports a release). T024 and T044 are merged
    2026-12-07 in #15 after you chose `@sigstore/verify` with a pinned trust root on 2026-12-07.
    They are not verified against a real feed (see "Wave 1" below).
-5. User story 4, MCP server and skill: ~~T033, T034, T036~~ done 2026-11-19 (`zdh-mcp`). Still
-   open: T035, the scheduled prompt run by hand. T024 and T044 are merged, so verification no longer blocks it, but it is
-   only meaningful against a real signed feed, which needs the F-03 tag run (you push the tag;
-   this session's proxy refuses tag pushes with HTTP 403; see "Wave 1").
+5. User story 4, MCP server and skill: ~~T033, T034, T036~~ done 2026-11-19 (`zdh-mcp`),
+   ~~T035~~ done 2026-12-10: the scheduled prompt was run by hand against the real signed feed
+   `v0.0.1-rc1`, through `zdh-mcp` and the CLI. It worked, with five disagreements listed (none
+   fixed yet) in [`skill-run-2026-12-10.md`](../specs/001-mvp-filter-engine/skill-run-2026-12-10.md).
 6. User story 3, explain and propose fix: ~~T029 to T031, T039~~ done 2026-11-19 (`zdh explain`,
    `zdh propose-fix`). T032, the optional LLM triage, is merged 2026-12-07 in #14 without a real
    provider.
@@ -197,11 +194,13 @@ The learning loop is the last milestone, so none of this blocks v0.1.
 
 - The feed's rule format is still draft v0. It now has a schema (`schemas/rule.schema.json`), also draft.
 - The skill in `skills/zero-day-hat/` calls `feed_status`, `scan`, `explain_finding` and
-  `propose_fix`, and all four exist in `zdh-mcp`. Its scheduled run has never been run by hand
-  (T035). The engine now verifies feed signatures (#15, merged), but only against mock signatures, so the
-  skill's "stop when the feed is not verified" step has never met a real signed feed.
+  `propose_fix`, and all four exist in `zdh-mcp`. Its scheduled run was run by hand on 2026-12-10
+  against the real signed feed (T035, [record](../specs/001-mvp-filter-engine/skill-run-2026-12-10.md)).
+  Not tested: a real scheduler, the "no change since last run" step, and a model (not a script) following
+  the prompt. Defects found and not yet fixed: `contracts/mcp-tools.md` still says the build cannot
+  verify a feed, the skill never says how a feed gets into the cache (`zdh feed-update`, which MCP lacks),
+  and an unreviewed draft's exploit status is shown without a marker.
 - The feed's `schemas/` is a copy. Nothing yet detects drift from this repo.
-- The signed-release workflow in the feed repo has never run (F-03: the user must push the tag).
 - The link check in CI runs offline, so remote links are not checked.
 - Maven replay cases are in the dataset and checked against OSV, but the engine does not evaluate
   them until Maven version rules exist.
@@ -211,7 +210,8 @@ The learning loop is the last milestone, so none of this blocks v0.1.
   principle II to allow them, and `intent/INTENT.md` now matches (#16, merged).
 - **Decision needed: the feed repo is private.** CI cannot check it out, so the feed contract
   test (T027) skips there, and `zdh feed-update` cannot download a release for anyone not signed
-  in to GitHub. The feed is meant to be published data: make the repo public, or give CI a read
+  in to GitHub. `zdh feed-update` downloading from the private repo is untested: the 2026-12-10 run
+  used `--from-dir` on files fetched with the GitHub API. The feed is meant to be published data: make the repo public, or give CI a read
   token and accept that downloads need credentials.
 - The usage stage can drop only a direct npm dependency that no other installed package requires
   and that no source file imports, from a reviewed overlay. No overlay is reviewed yet, and Python

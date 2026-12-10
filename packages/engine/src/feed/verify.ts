@@ -224,8 +224,9 @@ export function cosignKeylessVerifier(options: CosignKeylessOptions): Verifier {
 
 /**
  * The signer the feed repository's `release.yml` produces (cosign keyless through GitHub
- * Actions OIDC). Unconfirmed: that workflow has never run, so the real certificate identity is
- * not yet seen. Override with ZDH_FEED_IDENTITY and ZDH_FEED_ISSUER if it differs.
+ * Actions OIDC). Confirmed on 2026-12-10: the first signed release, v0.0.1-rc1, verified under
+ * this default (certificate identity `.../release.yml@refs/tags/v0.0.1-rc1`, bundle v0.3 with a
+ * messageSignature). Override with ZDH_FEED_IDENTITY and ZDH_FEED_ISSUER if it differs.
  */
 export const DEFAULT_FEED_IDENTITY =
   "^https://github\\.com/exponen-agi/zero-day-hat-feed/\\.github/workflows/release\\.yml@refs/tags/v.*$";
