@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { explainFinding } from "../../src/explain.ts";
+import { explainFinding, unreviewedWarning } from "../../src/explain.ts";
 import { makeFinding } from "../../src/findings.ts";
 import type { OsvRecord, Overlay, Stage } from "../../src/types.ts";
 
@@ -115,7 +115,7 @@ test("overlay used, and the same feed version is loaded: evidence links, overlay
   assert.equal(e.overlay.id, "EXAMPLE-0001");
   assert.equal(e.overlay.feed_version, "0.0.0");
   assert.deepEqual(e.overlay.evidence, overlay.evidence);
-  assert.deepEqual(e.exploit_status, { status: "none_known", source: "overlay EXAMPLE-0001, feed 0.0.0" });
+  assert.deepEqual(e.exploit_status, { status: "none_known", source: "overlay EXAMPLE-0001, feed 0.0.0", reviewed: true });
   assert.deepEqual(e.limits, ["exposure was unknown: no exposure context"]);
 });
 
@@ -130,5 +130,48 @@ test("overlay used, but that feed version is not loaded: no guessed evidence, an
     assert.match(e.overlay.note, /0\.0\.0/);
     assert.equal(e.exploit_status.status, "unknown");
     assert.deepEqual(e.limits, []);
+  }
+});
+
+// T035 defect 3: an overlay claim is never shown as plain fact when nobody reviewed it.
+
+const draft = (provenance: Overlay["provenance"]): Overlay => ({ ...overlay, exploit_status: "exploited_in_wild", provenance });
+const explainWith = (o: Overlay) =>
+  explainFinding(makeFinding(advisory, subject, pass, now, joined(pass)), { overlays: [o], feed_version: "0.0.0" });
+
+test("provenance of a reviewed overlay: who drafted it, who reviewed it and when, and no warning", async () => {
+  const e = await explainWith(draft({ drafted_by: "llm", reviewed_by: ["example-reviewer"], reviewed_on: "2026-11-07" }));
+  assert.deepEqual(e.overlay.provenance, { drafted_by: "llm", reviewed: true, reviewed_by: ["example-reviewer"], reviewed_on: "2026-11-07" });
+  assert.equal(e.exploit_status.reviewed, true);
+  assert.equal(unreviewedWarning(e), null);
+  assert.doesNotMatch(e.exploit_status.source, /unreviewed/);
+});
+
+test("provenance of an unreviewed LLM draft: marked unreviewed on the overlay and on the exploit status, with a warning", async () => {
+  const e = await explainWith(draft({ drafted_by: "llm", reviewed_by: [], reviewed_on: null }));
+  assert.deepEqual(e.overlay.provenance, { drafted_by: "llm", reviewed: false, reviewed_by: [], reviewed_on: null });
+  assert.equal(e.exploit_status.status, "exploited_in_wild");
+  assert.equal(e.exploit_status.reviewed, false);
+  assert.match(e.exploit_status.source, /unreviewed llm draft/i);
+  assert.match(unreviewedWarning(e)!, /^overlay EXAMPLE-0001 is an unreviewed llm draft/);
+});
+
+test("a reviewer without a date, or a date without a reviewer, is still unreviewed; a human draft is marked human", async () => {
+  for (const provenance of [
+    { drafted_by: "human", reviewed_by: ["someone"], reviewed_on: null },
+    { drafted_by: "human", reviewed_by: [], reviewed_on: "2026-11-07" },
+  ] as Overlay["provenance"][]) {
+    const e = await explainWith(draft(provenance));
+    assert.equal(e.overlay.provenance!.reviewed, false);
+    assert.equal(e.overlay.provenance!.drafted_by, "human");
+    assert.match(unreviewedWarning(e)!, /unreviewed human draft/);
+  }
+});
+
+test("without a joined overlay there is no provenance, no reviewed flag and no warning", async () => {
+  for (const e of [await explainFinding(makeFinding(advisory, subject, pass, now), {}), await explainFinding(makeFinding(advisory, subject, pass, now, joined(pass)), {})]) {
+    assert.equal(e.overlay.provenance, null);
+    assert.equal(e.exploit_status.reviewed, null);
+    assert.equal(unreviewedWarning(e), null);
   }
 });

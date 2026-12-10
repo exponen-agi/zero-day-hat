@@ -18,6 +18,7 @@ import {
   proposeFix,
   saveLastScan,
   scan,
+  unreviewedWarning,
   type Explanation,
   type FeedStatus,
   type FixProposal,
@@ -190,6 +191,10 @@ function printExplanation(e: Explanation) {
   for (const s of e.stages) console.log(`  ${s.name}: ${s.status}, ${s.reason}`);
   console.log(`overlay: ${e.overlay.note}`);
   for (const ev of e.overlay.evidence) console.log(`  evidence: ${ev.url} (${ev.title})`);
+  const p = e.overlay.provenance;
+  if (p?.reviewed) console.log(`overlay review: reviewed by ${p.reviewed_by.join(", ")} on ${p.reviewed_on}, drafted by ${p.drafted_by}`);
+  const warning = unreviewedWarning(e);
+  if (warning) console.log(`warning: ${warning}`);
   console.log(`exploit status: ${e.exploit_status.status} (${e.exploit_status.source})`);
   if (e.limits.length === 0) console.log("limits: none, every stage decided");
   else console.log(`limits:\n${e.limits.map((l) => `  - ${l}`).join("\n")}`);

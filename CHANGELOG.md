@@ -8,6 +8,13 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- `explain_finding` and `zdh explain` now say whether the overlay behind a claim was reviewed:
+  `overlay.provenance` (`drafted_by`, `reviewed`, `reviewed_by`, `reviewed_on`) and
+  `exploit_status.reviewed` are new, and the CLI prints a warning line for an unreviewed draft.
+  Which findings are dropped or surfaced is unchanged (T035 defect 3).
+- `zdh-mcp` reads the maximum feed age from `ZDH_FEED_MAX_AGE_HOURS` (default 48, as
+  `--max-feed-age-hours` in the CLI), and `feed_status` reports it as `max_age_hours`. A bad value
+  stops the server with exit 2 (T035 defect 4).
 - Constitution 1.1.0: principle II now allows OSV advisory lookups (ecosystem and package name only, cached, none with --offline) and states what is never sent.
 - Engine types for finding, overlay, fingerprint, bundle-manifest and rule are now generated from `schemas/` (`npm run types:generate`); `npm run types:check` runs in CI.
 - Feed signatures are now verified (T024, T044): `@sigstore/verify` against a pinned Sigstore trust root, offline, with a configurable signer identity and issuer; a stored feed is re-verified on every load; the Node minimum is 22.22.2.
@@ -32,8 +39,8 @@ All notable changes to this project are documented here. The format follows
 - npm and Python lockfiles (`requirements*.txt`, `poetry.lock`, `uv.lock`, `Pipfile.lock`)
   are read without executing anything. Lines that cannot be read are reported.
 - Feed bundles are checked against their signed manifest and every file hash, and the last
-  verified bundle is kept when a new one fails. Signature checking itself is not in this build
-  yet, so no feed is reported as verified.
+  verified bundle is kept when a new one fails. The signature is checked too (see the
+  signature entry above), and only a feed that verifies is reported as verified.
 - Overlays are joined by advisory ID or alias. An unreviewed overlay, a transitive dependency or
   missing data can never cause a drop.
 
@@ -58,5 +65,12 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- The MCP contract no longer says the build cannot verify a feed, and this changelog no longer says
+  signature checking is missing. Feed verification is in, and was checked against the first signed
+  release (T035 defect 1).
+- The monitoring skill now says the feed is installed with `zdh feed-update` (or `--from-dir`), outside
+  the skill, and what to report when `feed_status` shows no verified feed or a stale one (T035 defect 2).
+- The commands table in `AGENTS.md` lists every npm script and every `zdh` command, with the real
+  semconv gate paths (T037).
 - `intent/NEXT.md`: the known-gaps note on the skill's MCP tools and the harness2 section's
   "did not run it" sentence were out of date and now match the code and `specs/harness2-spike.md`.
