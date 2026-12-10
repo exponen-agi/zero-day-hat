@@ -182,8 +182,9 @@ Full detail for engineers: [Technical design](docs/architecture.md), with file-l
 | :-- | :-- | :-- | :-- |
 | Ecosystem and package name, for example `npm` and `lodash`. Never versions, paths, file contents or the repository name | `api.osv.dev` | `scan`, with answers cached for 24 hours | `zdh scan --offline` uses only the cache |
 | Nothing. A download only | `github.com` releases of the feed repository | `zdh feed-update` | Copy the feed in and use `zdh feed-update --from-dir` |
+| Tool results: package names, versions, advisory IDs, reasons with file paths and line numbers | Your AI agent, and the model behind it | When you use the MCP server | Use the CLI. This is your agent's data path, not the engine's |
 
-That is the full list today. There are no LLM calls, no telemetry and no account. Private package names are
+That is the full list today. The engine itself makes no LLM calls, no telemetry and no account. Private package names are
 sent to OSV, because a lookup needs the name. The rule behind this list is
 [principle II of the constitution](.specify/memory/constitution.md), and the full table, with what is written
 to disk, is in the [technical design](docs/architecture.md).

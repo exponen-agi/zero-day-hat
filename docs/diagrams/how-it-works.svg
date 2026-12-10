@@ -1,0 +1,163 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 700" width="1200" height="700" role="img" aria-labelledby="t d">
+<title id="t">Zero-Day Hat components: what works today and what is planned</title>
+<desc id="d">You or your AI agent use the CLI (zdh) or the MCP server (zdh-mcp). Both call one engine on your machine. The engine fingerprints lockfiles, queries api.osv.dev with ecosystem and package name only through a client with a 24 hour cache, matches version ranges, joins overlays by ID or alias, checks usage and exposure, applies a review gate, and records findings as surfaced or dropped. A feed verifier checks the GitHub release of zero-day-hat-feed with Sigstore offline against a pinned trust root, and only on feed-update. Explain and propose fix (a dry run that writes nothing) work from findings. A local cache holds osv, scans with full results including dropped ones, and the verified feed; nothing is written into your repo. Planned and not built: runtime collector (v0.2), apply fix and pull request (v0.3), managed edition (v0.4), learning loop (v0.5), feed pipeline and a real LLM provider.</desc>
+<style>
+svg{--bg:#ffffff;--ink:#121212;--red:#e3120b;--slate:#2e6f8e;--panel:#e3ecf0;--muted:#5b6670;--rule:#c3ced4}
+@media (prefers-color-scheme: dark){svg{--bg:#10191e;--ink:#e8edf0;--red:#ff5a4e;--slate:#6fb3d2;--panel:#1b2a32;--muted:#93a3ad;--rule:#3a4c56}}
+.bg{fill:var(--bg)}
+text{fill:var(--ink);font-family:Inter,system-ui,-apple-system,"Segoe UI",Helvetica,Arial,sans-serif;font-size:13px}
+.d{font-family:Georgia,"Source Serif 4",serif;font-weight:600}
+.m{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;font-size:12px}
+.mu{fill:var(--muted)}.sm{font-size:12px}.it{font-style:italic}.b{font-weight:600}
+.rt{fill:var(--red)}.st{fill:var(--slate)}
+.kick{fill:var(--red)}
+.panel{fill:var(--panel);stroke:var(--slate);stroke-width:1.2}
+.box{fill:var(--bg);stroke:var(--ink);stroke-width:1}
+.ext{fill:var(--bg);stroke:var(--muted);stroke-width:1}
+.hot{fill:var(--bg);stroke:var(--red);stroke-width:1.6}
+.plan{fill:none;stroke:var(--muted);stroke-width:1;stroke-dasharray:5 4}
+.bound{fill:none;stroke:var(--ink);stroke-width:1}
+.rule{stroke:var(--rule);stroke-width:1}
+.ln{fill:none;stroke:var(--slate);stroke-width:1.4}
+.lnr{fill:none;stroke:var(--red);stroke-width:1.6}
+.lnm{fill:none;stroke:var(--muted);stroke-width:1}
+.lnd{fill:none;stroke:var(--muted);stroke-width:1.1;stroke-dasharray:4 3}
+.mk{fill:var(--slate)}.mkr{fill:var(--red)}.mkm{fill:var(--muted)}
+</style>
+<defs>
+<marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mk" d="M0 0L10 5L0 10z"/></marker>
+<marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mkr" d="M0 0L10 5L0 10z"/></marker>
+<marker id="am" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mkm" d="M0 0L10 5L0 10z"/></marker>
+</defs>
+<rect class="bg" width="1200" height="700"/>
+<rect class="kick" x="40" y="20" width="36" height="5"/>
+<text class="d" x="40" y="54" style="font-size:26px">How it works</text>
+<text class="mu" x="40" y="80" style="font-size:14px">Two front ends share one engine on your machine. Solid parts work today. Dashed parts are planned.</text>
+
+<!-- legend -->
+<rect class="box" x="900" y="112" width="28" height="14"/>
+<text class="mu sm" x="938" y="124">Works today</text>
+<rect class="plan" x="1040" y="112" width="28" height="14"/>
+<text class="mu sm" x="1078" y="124">Planned</text>
+
+<!-- user -->
+<rect class="box" x="64" y="104" width="552" height="44"/>
+<text class="b" x="80" y="131">You or your AI agent</text>
+<text class="mu sm" x="232" y="131">Claude Code, Cursor, any MCP client</text>
+<line class="ln" x1="140" y1="148" x2="140" y2="182" marker-end="url(#a)"/>
+<line class="ln" x1="540" y1="148" x2="540" y2="182" marker-end="url(#a)"/>
+
+<!-- front ends -->
+<rect class="box" x="64" y="184" width="152" height="44"/>
+<text class="b" x="140" y="203" text-anchor="middle">CLI</text>
+<text class="m mu" x="140" y="220" text-anchor="middle">zdh</text>
+<rect class="box" x="464" y="184" width="152" height="44"/>
+<text class="b" x="540" y="203" text-anchor="middle">MCP server</text>
+<text class="m mu" x="540" y="220" text-anchor="middle">zdh-mcp, stdio</text>
+<line class="ln" x1="140" y1="228" x2="140" y2="254" marker-end="url(#a)"/>
+<line class="ln" x1="540" y1="228" x2="540" y2="254" marker-end="url(#a)"/>
+
+<!-- externals -->
+<rect class="ext" x="264" y="184" width="152" height="44"/>
+<text class="b" x="340" y="203" text-anchor="middle">api.osv.dev</text>
+<text class="mu sm" x="340" y="220" text-anchor="middle">advisory database</text>
+<rect class="ext" x="652" y="184" width="176" height="44"/>
+<text class="b" x="740" y="203" text-anchor="middle">GitHub release of</text>
+<text class="m mu" x="740" y="220" text-anchor="middle">zero-day-hat-feed</text>
+
+<!-- engine -->
+<rect x="40" y="256" width="800" height="340" fill="none" stroke="var(--slate)" stroke-width="1.6"/>
+<text class="d st" x="64" y="284" style="font-size:18px">Engine</text>
+<text class="mu sm" x="64" y="302">runs on your machine</text>
+
+<line class="lnm" x1="340" y1="230" x2="340" y2="368" marker-start="url(#am)" marker-end="url(#am)"/>
+<text class="mu sm it" x="350" y="290">ecosystem + name only</text>
+<line class="lnm" x1="740" y1="228" x2="740" y2="288" marker-end="url(#am)"/>
+<text class="mu sm it" x="730" y="276" text-anchor="end">only on feed-update</text>
+
+<rect class="box" x="664" y="290" width="152" height="58"/>
+<text class="b" x="740" y="310" text-anchor="middle">feed verifier</text>
+<text class="mu sm" x="740" y="326" text-anchor="middle">Sigstore, offline,</text>
+<text class="mu sm" x="740" y="341" text-anchor="middle">pinned trust root</text>
+<line class="ln" x1="740" y1="348" x2="740" y2="368" marker-end="url(#a)"/>
+
+<!-- row A -->
+<rect class="panel" x="64" y="370" width="152" height="44"/>
+<text class="b" x="140" y="389" text-anchor="middle">fingerprint</text>
+<text class="mu sm" x="140" y="405" text-anchor="middle">lockfiles</text>
+<rect class="panel" x="264" y="370" width="152" height="44"/>
+<text class="b" x="340" y="389" text-anchor="middle">OSV client</text>
+<text class="mu sm" x="340" y="405" text-anchor="middle">+ 24h cache</text>
+<rect class="panel" x="464" y="370" width="152" height="44"/>
+<text class="b" x="540" y="389" text-anchor="middle">match</text>
+<text class="mu sm" x="540" y="405" text-anchor="middle">version ranges</text>
+<rect class="panel" x="664" y="370" width="152" height="44"/>
+<text class="b" x="740" y="389" text-anchor="middle">overlay join</text>
+<text class="mu sm" x="740" y="405" text-anchor="middle">by ID or alias</text>
+<line class="ln" x1="216" y1="392" x2="262" y2="392" marker-end="url(#a)"/>
+<line class="ln" x1="416" y1="392" x2="462" y2="392" marker-end="url(#a)"/>
+<line class="ln" x1="616" y1="392" x2="662" y2="392" marker-end="url(#a)"/>
+<polyline class="ln" points="740,414 740,432 140,432 140,448" marker-end="url(#a)"/>
+
+<!-- row B -->
+<rect class="panel" x="64" y="450" width="152" height="44"/>
+<text class="b" x="140" y="469" text-anchor="middle">usage</text>
+<text class="mu sm" x="140" y="485" text-anchor="middle">imports and symbols</text>
+<rect class="panel" x="264" y="450" width="152" height="44"/>
+<text class="b" x="340" y="469" text-anchor="middle">exposure</text>
+<text class="mu sm" x="340" y="485" text-anchor="middle">internet facing?</text>
+<rect class="panel" x="464" y="450" width="152" height="44"/>
+<text class="b" x="540" y="469" text-anchor="middle">review gate</text>
+<text class="mu sm" x="540" y="485" text-anchor="middle">unreviewed: no drop</text>
+<rect class="hot" x="664" y="450" width="152" height="44"/>
+<text class="b rt" x="740" y="469" text-anchor="middle">findings</text>
+<text class="mu sm" x="740" y="485" text-anchor="middle">surfaced or dropped</text>
+<line class="ln" x1="216" y1="472" x2="262" y2="472" marker-end="url(#a)"/>
+<line class="ln" x1="416" y1="472" x2="462" y2="472" marker-end="url(#a)"/>
+<line class="lnr" x1="616" y1="472" x2="662" y2="472" marker-end="url(#ar)"/>
+
+<!-- row C -->
+<polyline class="ln" points="700,494 700,512 540,512 540,528" marker-end="url(#a)"/>
+<line class="ln" x1="760" y1="494" x2="760" y2="528" marker-end="url(#a)"/>
+<rect class="box" x="464" y="530" width="152" height="44"/>
+<text class="b" x="540" y="549" text-anchor="middle">explain</text>
+<text class="mu sm" x="540" y="565" text-anchor="middle">no network</text>
+<rect class="box" x="664" y="530" width="152" height="44"/>
+<text class="b" x="740" y="549" text-anchor="middle">propose fix</text>
+<text class="mu sm" x="740" y="565" text-anchor="middle">dry run, writes nothing</text>
+
+<!-- cache -->
+<line class="lnm" x1="842" y1="472" x2="878" y2="472" marker-start="url(#am)" marker-end="url(#am)"/>
+<path d="M880 370 V560 A140 12 0 0 0 1160 560 V370" fill="var(--bg)" stroke="var(--ink)" stroke-width="1"/>
+<ellipse cx="1020" cy="370" rx="140" ry="12" fill="var(--bg)" stroke="var(--ink)" stroke-width="1"/>
+<text class="d" x="900" y="408" style="font-size:17px">Local cache</text>
+<text class="m" x="900" y="434">osv/</text>
+<text class="mu sm" x="900" y="450">OSV answers, kept 24 hours</text>
+<text class="m" x="900" y="476">scans/</text>
+<text class="mu sm" x="900" y="492">full results, incl. dropped</text>
+<text class="m" x="900" y="518">feed/verified/</text>
+<text class="mu sm" x="900" y="534">last feed that verified</text>
+<text class="mu sm" x="880" y="592">Nothing is written into your repo.</text>
+
+<!-- planned -->
+<line class="rule" x1="40" y1="610" x2="1160" y2="610"/>
+<text class="b mu" x="40" y="628">Planned, not built yet</text>
+<rect class="plan" x="40" y="640" width="170" height="46"/>
+<text class="mu" x="56" y="660">Runtime collector</text>
+<text class="mu sm b" x="56" y="677">Planned (v0.2)</text>
+<rect class="plan" x="230" y="640" width="170" height="46"/>
+<text class="mu" x="246" y="660">Apply fix + PR</text>
+<text class="mu sm b" x="246" y="677">Planned (v0.3)</text>
+<rect class="plan" x="420" y="640" width="170" height="46"/>
+<text class="mu" x="436" y="660">Managed edition</text>
+<text class="mu sm b" x="436" y="677">Planned (v0.4)</text>
+<rect class="plan" x="610" y="640" width="170" height="46"/>
+<text class="mu" x="626" y="660">Learning loop</text>
+<text class="mu sm b" x="626" y="677">Planned (v0.5)</text>
+<rect class="plan" x="800" y="640" width="170" height="46"/>
+<text class="mu" x="816" y="660">Feed pipeline</text>
+<text class="mu sm b" x="816" y="677">Planned</text>
+<rect class="plan" x="990" y="640" width="170" height="46"/>
+<text class="mu" x="1006" y="660">Real LLM provider</text>
+<text class="mu sm b" x="1006" y="677">Planned</text>
+</svg>
