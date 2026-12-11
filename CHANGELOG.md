@@ -8,6 +8,8 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Recorded a by-hand run of the skill's scheduled prompt against the real signed feed `v0.0.1-rc1`, through `zdh-mcp` and the CLI (T035): `specs/001-mvp-filter-engine/skill-run-2026-12-10.md`. It lists five places where the skill text, the contracts and the tool output disagree.
+
 - Constitution 1.1.0: principle II now allows OSV advisory lookups (ecosystem and package name only, cached, none with --offline) and states what is never sent.
 - Engine types for finding, overlay, fingerprint, bundle-manifest and rule are now generated from `schemas/` (`npm run types:generate`); `npm run types:check` runs in CI.
 - Feed signatures are now verified (T024, T044): `@sigstore/verify` against a pinned Sigstore trust root, offline, with a configurable signer identity and issuer; a stored feed is re-verified on every load; the Node minimum is 22.22.2.
@@ -60,3 +62,4 @@ All notable changes to this project are documented here. The format follows
 
 - `intent/NEXT.md`: the known-gaps note on the skill's MCP tools and the harness2 section's
   "did not run it" sentence were out of date and now match the code and `specs/harness2-spike.md`.
+- Doc comments and specs that called the feed's signing identity unconfirmed (`verify.ts`, `plan.md`, `research.md`, `tasks.md` T024, `intent/NEXT.md`) now say it was confirmed on 2026-12-10 against the first signed release, `v0.0.1-rc1`. No behaviour changed.
