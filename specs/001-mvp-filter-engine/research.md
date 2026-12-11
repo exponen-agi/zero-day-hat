@@ -22,8 +22,8 @@ Decisions for Phase 0. The v0.1 defaults for ecosystems, usage depth and signing
   the feed repo's `NOTICE`.
 - Signature tooling behaviour. Decided (T044): `@sigstore/verify` with a pinned trusted root,
   which works offline, not the `sigstore` client (about 43 packages, fetches the trust root
-  over the network). It raises the Node minimum to 22.22.2. Still to confirm: that the real
-  feed's first signed release verifies under the default identity policy.
+  over the network). It raises the Node minimum to 22.22.2. Confirmed on 2026-12-10: the real
+  feed's first signed release (`v0.0.1-rc1`) verifies under the default identity policy.
 - Existing tools to compare against in the replay (OSV-Scanner guided remediation, Dependabot):
   see the competitive facts in the project docs once written. No numbers are claimed here.
 

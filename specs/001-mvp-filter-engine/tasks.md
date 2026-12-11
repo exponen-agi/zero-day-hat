@@ -61,7 +61,7 @@ done, see research.md. `packages/engine/src/scan.ts` is stage 1 only and is not 
 - [x] T023 [P] [US2] ~~Tests with good, tampered and unsigned bundle fixtures in `packages/engine/tests/unit/verify.test.ts`~~
 - [x] T024 [US2] Verifier interface and first implementation in `packages/engine/src/feed/verify.ts`. The interface
   and the cosign keyless adapter exist, with the Sigstore call injected and tested with stubs. Merged in #15 (with
-  T044); not verified against a real feed
+  T044). Verified against a real signed release (feed `v0.0.1-rc1`) on 2026-12-10
 - [x] T025 [US2] ~~Bundle loader with last-good fallback in `packages/engine/src/feed/load.ts`~~
 - [x] T026 [US2] ~~`feed_status` in engine and CLI~~
 - [x] T027 [P] [US2] Contract test: a manifest built by the feed repo's `scripts/build_bundle.py` validates against `schemas/bundle-manifest.schema.json` and passes `checkBundle`. It skips in CI
@@ -84,7 +84,7 @@ done, see research.md. `packages/engine/src/scan.ts` is stage 1 only and is not 
 
 - [x] T033 [P] [US4] Contract tests for the four tools against `contracts/mcp-tools.md` in `packages/mcp-server/tests/`
 - [x] T034 [US4] MCP server registering the four tools in `packages/mcp-server/src/`
-- [ ] T035 [US4] Run the skill's scheduled prompt by hand against a fixture and record the output. T024 and T044 are merged, so verification no longer blocks it, but it is only meaningful against a real signed feed, which needs the F-03 tag run (the user pushes the tag)
+- [x] T035 [US4] Run the skill's scheduled prompt by hand against a fixture and record the output. Done 2026-12-10 against the real signed feed `v0.0.1-rc1`; record in [skill-run-2026-12-10.md](skill-run-2026-12-10.md). Not tested: a scheduler, state between runs, a download from the private feed repo
 - [x] T036 [P] [US4] Keep `skills/zero-day-hat/` passing `node scripts/check-skills.js skills --strict`
 
 ## Phase 7: Polish and validation
