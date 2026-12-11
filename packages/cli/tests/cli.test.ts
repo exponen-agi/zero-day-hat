@@ -5,7 +5,7 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, 
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { signedReleases } from "../../engine/tests/helpers/signed-release.ts";
+import { feedWithEditedOverlay, signedReleases, unreviewedDraft } from "../../engine/tests/helpers/signed-release.ts";
 
 // Every run is --offline against a pre-seeded OSV cache: these tests never touch the network.
 
@@ -308,4 +308,35 @@ test("feed-update: --tag with --from-dir, or a directory without a release, exit
   assert.match(missing.stderr, /manifest\.json is missing/);
   assert.deepEqual(leftovers(cache), []);
   for (const args of [["scan", repo, "--tag", "latest"], ["feed-update", "extra"]]) assert.equal(run(args, cache).status, 2, args.join(" "));
+});
+
+// T035 defect 3: zdh explain says when the overlay behind a claim is an unreviewed draft.
+
+async function explainText(edit: (yaml: string) => string) {
+  const cache = seededCache();
+  const release = await fake.release(feedWithEditedOverlay((d) => made.push(d), edit));
+  assert.equal(run(["feed-update", "--from-dir", release, "--max-feed-age-hours", "1000000"], cache, fake.env).status, 0);
+  const scanned = run(["scan", repo, "--offline", "--json", "--max-feed-age-hours", "1000000"], cache, fake.env);
+  const id = surfacedId(scanned.stdout);
+  return {
+    text: run(["explain", id, repo, "--max-feed-age-hours", "1000000"], cache, fake.env),
+    json: JSON.parse(run(["explain", id, repo, "--json", "--max-feed-age-hours", "1000000"], cache, fake.env).stdout),
+  };
+}
+
+test("explain: an unreviewed LLM draft gets a one-line warning and the provenance in the JSON", async () => {
+  const { text, json } = await explainText(unreviewedDraft);
+  assert.equal(text.status, 0, text.stderr);
+  assert.match(text.stdout, /^warning: overlay EXAMPLE-0001 is an unreviewed llm draft/m);
+  assert.match(text.stdout, /^exploit status: .*unreviewed llm draft/mi);
+  assert.deepEqual(json.overlay.provenance, { drafted_by: "llm", reviewed: false, reviewed_by: [], reviewed_on: null });
+  assert.equal(json.exploit_status.reviewed, false);
+});
+
+test("explain: a reviewed overlay has no warning and says so", async () => {
+  const { text, json } = await explainText((y) => y);
+  assert.equal(text.status, 0, text.stderr);
+  assert.doesNotMatch(text.stdout, /unreviewed/i);
+  assert.match(text.stdout, /^overlay review: reviewed by example-reviewer on 2026-11-07, drafted by human$/m);
+  assert.equal(json.overlay.provenance.reviewed, true);
 });

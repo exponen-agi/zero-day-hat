@@ -1,3 +1,4 @@
+import { isReviewed } from "./disposition.ts";
 import { createOsvClient } from "./osv/client.ts";
 import { findOverlay, indexOverlays } from "./overlay.ts";
 import type { Finding, OsvRecord, Overlay, Stage, Subject } from "./types.ts";
@@ -9,6 +10,14 @@ export interface ExplainContext {
   /** Overlays of the loaded, verified feed, and its version. Used only when it is the version the scan used. */
   overlays?: Overlay[];
   feed_version?: string | null;
+}
+
+/** reviewed is true only when a reviewer is named and a review date is set (isReviewed). */
+export interface OverlayProvenance {
+  drafted_by: Overlay["provenance"]["drafted_by"];
+  reviewed: boolean;
+  reviewed_by: string[];
+  reviewed_on: string | null;
 }
 
 /** The explain_finding output of contracts/mcp-tools.md. */
@@ -29,8 +38,17 @@ export interface Explanation {
     upstream: string;
   };
   stages: { name: "match" | "usage" | "exposure"; status: Stage["status"]; reason: string }[];
-  overlay: { used: boolean; id: string | null; feed_version: string | null; evidence: Overlay["evidence"] | []; note: string };
-  exploit_status: { status: Overlay["exploit_status"]; source: string };
+  overlay: {
+    used: boolean;
+    id: string | null;
+    feed_version: string | null;
+    evidence: Overlay["evidence"] | [];
+    note: string;
+    /** Who drafted the overlay and whether a person reviewed it. Null when no overlay was joined. */
+    provenance: OverlayProvenance | null;
+  };
+  /** `reviewed` is false when the claim comes from an overlay no person reviewed, null when there is no overlay. */
+  exploit_status: { status: Overlay["exploit_status"]; source: string; reviewed: boolean | null };
   /** Every stage that was unknown or skipped, and why. Empty when every stage decided. */
   limits: string[];
 }
@@ -99,6 +117,10 @@ export async function explainFinding(finding: Finding, context: ExplainContext =
     note = `an overlay from feed ${feedVersion ?? "of unknown version"} was used, but the finding does not record which overlay, and that feed version is not loaded here, so no evidence links are shown`;
   }
 
+  const reviewed = overlay ? isReviewed(overlay) : null;
+  const provenance: OverlayProvenance | null = overlay
+    ? { drafted_by: overlay.provenance.drafted_by, reviewed: reviewed!, reviewed_by: overlay.provenance.reviewed_by, reviewed_on: overlay.provenance.reviewed_on }
+    : null;
   return {
     finding_id: finding.id,
     disposition: finding.disposition,
@@ -116,10 +138,26 @@ export async function explainFinding(finding: Finding, context: ExplainContext =
         : "the advisory record is not in the local OSV cache; explain makes no network call, so only the fields stored in the finding are shown",
     },
     stages,
-    overlay: { used: finding.overlay.used, id: overlay?.id ?? null, feed_version: feedVersion, evidence: overlay?.evidence ?? [], note },
+    overlay: { used: finding.overlay.used, id: overlay?.id ?? null, feed_version: feedVersion, evidence: overlay?.evidence ?? [], note, provenance },
     exploit_status: overlay
-      ? { status: overlay.exploit_status, source: `overlay ${overlay.id}, feed ${feedVersion}` }
-      : { status: "unknown", source: finding.overlay.used ? "the overlay used is not known here (see overlay.note)" : "no overlay was used, and exploit status comes only from overlays" },
+      ? { status: overlay.exploit_status, source: `overlay ${overlay.id}, feed ${feedVersion}${reviewed ? "" : `, ${draftLabel(provenance!)}, not confirmed by a person`}`, reviewed: reviewed! }
+      : {
+          status: "unknown",
+          source: finding.overlay.used ? "the overlay used is not known here (see overlay.note)" : "no overlay was used, and exploit status comes only from overlays",
+          reviewed: null,
+        },
     limits: stages.filter((s) => s.status === "unknown" || s.status === "skipped").map((s) => `${s.name} was ${s.status}: ${s.reason}`),
   };
+}
+
+const draftLabel = (p: OverlayProvenance) => `unreviewed ${p.drafted_by} draft`;
+
+/**
+ * One line to show beside any overlay claim, or null. The overlay's exploit status, conditions and
+ * fix are claims nobody has checked when it is an unreviewed draft; they are never plain facts.
+ */
+export function unreviewedWarning(e: Pick<Explanation, "overlay">): string | null {
+  const p = e.overlay.provenance;
+  if (!p || p.reviewed) return null;
+  return `overlay ${e.overlay.id} is an ${draftLabel(p)}: its exploit status, conditions and fix are unconfirmed claims, check the evidence links before relying on them`;
 }

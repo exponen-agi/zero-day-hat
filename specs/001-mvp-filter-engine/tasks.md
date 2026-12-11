@@ -89,7 +89,7 @@ done, see research.md. `packages/engine/src/scan.ts` is stage 1 only and is not 
 
 ## Phase 7: Polish and validation
 
-- [ ] T037 [P] Update `AGENTS.md` build and test commands, `CHANGELOG.md`. Checked 2026-12-10, not complete: the commands table has no `npm run lint:md`, its tracing gate runs `templates/tracing` only while `npm run check:semconv` also checks `packages/engine/src/llm`, and it lists only `zdh scan` of the CLI commands (not `feed-status`, `feed-update`, `explain`, `propose-fix`)
+- [x] T037 [P] Update `AGENTS.md` build and test commands, `CHANGELOG.md`
 - [x] T042 Define the real-repo drop-rate dataset format for FR-011 in `evals/`. Test first
 - [ ] T038 Run the quickstart validation and 5 to 10 real-repo labelling run, record the go or stop decision against INTENT.md criteria
 

@@ -81,12 +81,12 @@ Turn a vague ask into something verifiable, then loop until verified.
 
 | Task | Command |
 | :-- | :-- |
-| Doc coherence gate | `node scripts/check-doc-coherence.js --strict` |
-| Skill gate | `node scripts/check-skills.js skills --strict` |
-| Eval gate | `node scripts/check-evals.js evals --strict` |
-| LLM triage eval (offline, fake provider) | `npm run eval:triage` |
-| Tracing name gate | `node scripts/check-semconv.js templates/tracing --strict` |
+| Doc coherence gate | `npm run check:docs` |
+| Skill gate | `npm run check:skills` |
+| Eval gate | `npm run check:evals` |
+| Tracing name gate | `npm run check:semconv` |
 | All gates | `npm run check` |
+| Markdown lint | `npm run lint:md -- "**/*.md"` |
 | Install (once) | `npm ci` |
 | Generate types from schemas | `npm run types:generate` |
 | Generated types up to date | `npm run types:check` |
@@ -94,7 +94,12 @@ Turn a vague ask into something verifiable, then loop until verified.
 | Unit and contract tests | `npm test` |
 | Replay benchmark (calls OSV, cached) | `npm run replay` |
 | Check the replay dataset against OSV | `npm run replay:verify` |
+| LLM triage eval (offline, fake provider) | `npm run eval:triage` |
 | Scan a repository (calls OSV, cached) | `npm run zdh -- scan <path>` |
+| Feed status | `npm run zdh -- feed-status` |
+| Install or update the feed (downloads a GitHub release; `--from-dir <dir>` imports one) | `npm run zdh -- feed-update` |
+| Explain a finding from the last scan | `npm run zdh -- explain <finding-id> [path]` |
+| Propose a fix as a dry run | `npm run zdh -- propose-fix <finding-id> [path]` |
 | Run the MCP server (stdio) | `npx zdh-mcp` (or `node packages/mcp-server/src/server.ts`), started in the repository to scan |
 
 Pipeline commands arrive with the first Python package. Add them here when they exist, not

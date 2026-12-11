@@ -1,5 +1,6 @@
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -8,8 +9,8 @@ import { fileURLToPath } from "node:url";
 import { Client, InMemoryTransport } from "@modelcontextprotocol/client";
 import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
 import { feedVerifierFromEnv, loadFeed } from "@zero-day-hat/engine";
-import { signedReleases } from "../../engine/tests/helpers/signed-release.ts";
-import { createServer, type ServerOptions } from "../src/create-server.ts";
+import { feedWithEditedOverlay, signedReleases, unreviewedDraft } from "../../engine/tests/helpers/signed-release.ts";
+import { createServer, maxFeedAgeFromEnv, type ServerOptions } from "../src/create-server.ts";
 import { validator } from "../../engine/tests/helpers/schema.ts";
 
 // T033: contract tests for contracts/mcp-tools.md. Every call runs against a pre-seeded OSV cache
@@ -209,8 +210,10 @@ test("explain_finding: the contract's output fields for a finding from the last 
   assert.equal(e.advisory.id, "EXAMPLE-0001");
   assert.equal(e.advisory.severity, "HIGH");
   assert.deepEqual(e.stages.map((s: { name: string }) => s.name), ["match", "usage", "exposure"]);
-  assert.deepEqual(Object.keys(e.overlay).sort(), ["evidence", "feed_version", "id", "note", "used"]);
-  assert.deepEqual(Object.keys(e.exploit_status).sort(), ["source", "status"]);
+  assert.deepEqual(Object.keys(e.overlay).sort(), ["evidence", "feed_version", "id", "note", "provenance", "used"]);
+  assert.deepEqual(Object.keys(e.exploit_status).sort(), ["reviewed", "source", "status"]);
+  assert.equal(e.overlay.provenance, null);
+  assert.equal(e.exploit_status.reviewed, null);
   assert.equal(e.limits.length, 2);
 });
 
@@ -320,4 +323,70 @@ test("stdio: the zdh-mcp entry point serves the tools over stdin and stdout", as
   } finally {
     await client.close();
   }
+});
+
+// T035 defect 3: explain_finding marks an overlay no person reviewed.
+for (const [name, edit, reviewed, drafted_by] of [
+  ["a reviewed overlay", (y: string) => y, true, "human"],
+  ["an unreviewed LLM draft", unreviewedDraft, false, "llm"],
+] as const) {
+  test(`explain_finding: ${name} carries its provenance and a reviewed flag on the exploit status`, async () => {
+    const fake = await signedReleases((dir) => made.push(dir));
+    const verifier = () => feedVerifierFromEnv(fake.env);
+    const cacheRoot = seededCache();
+    const release = await fake.release(feedWithEditedOverlay((d) => made.push(d), edit));
+    await loadFeed({ candidateDir: release, cacheDir: cacheRoot, verifier: verifier(), maxAgeHours: 48, engineVersion: "0.0.0" });
+    const client = await connect({ cacheRoot, verifier });
+    const scanned = output(await call(client, "scan", {}));
+    const found = scanned.findings.find((f: { disposition: string }) => f.disposition === "surfaced");
+    const e = output(await call(client, "explain_finding", { id: found.id }));
+    assert.equal(e.overlay.used, true);
+    assert.equal(e.overlay.provenance.reviewed, reviewed);
+    assert.equal(e.overlay.provenance.drafted_by, drafted_by);
+    assert.equal(e.exploit_status.reviewed, reviewed);
+    assert.equal(/unreviewed/i.test(e.exploit_status.source), !reviewed);
+    // Marking the overlay changes nothing about which findings are surfaced or dropped.
+    assert.deepEqual(scanned.summary, { surfaced: 1, watch: 0, dropped: 1 });
+  });
+}
+
+// T035 defect 4: the maximum feed age is set when the server starts, like the ZDH_FEED_* variables.
+
+test("maxFeedAgeFromEnv: default 48, ZDH_FEED_MAX_AGE_HOURS sets it, anything else is refused", () => {
+  assert.equal(maxFeedAgeFromEnv({}), 48);
+  assert.equal(maxFeedAgeFromEnv({ ZDH_FEED_MAX_AGE_HOURS: "" }), 48);
+  assert.equal(maxFeedAgeFromEnv({ ZDH_FEED_MAX_AGE_HOURS: "0.5" }), 0.5);
+  assert.equal(maxFeedAgeFromEnv({ ZDH_FEED_MAX_AGE_HOURS: "0" }), 0);
+  for (const bad of ["abc", "-1", "NaN", "Infinity", "12h"]) assert.throws(() => maxFeedAgeFromEnv({ ZDH_FEED_MAX_AGE_HOURS: bad }), /ZDH_FEED_MAX_AGE_HOURS/, bad);
+});
+
+test("feed_status reports the effective maximum age, with and without a feed, and a stale feed warns against it", async () => {
+  const fake = await signedReleases((dir) => made.push(dir));
+  const verifier = () => feedVerifierFromEnv(fake.env);
+  const cacheRoot = seededCache();
+  assert.equal(output(await call(await connect({ cacheRoot, verifier }), "feed_status")).max_age_hours, 48);
+  assert.equal(output(await call(await connect({ cacheRoot, verifier, maxFeedAgeHours: 6 }), "feed_status")).max_age_hours, 6);
+  await loadFeed({ candidateDir: await fake.release(), cacheDir: cacheRoot, verifier: verifier(), maxAgeHours: 48, engineVersion: "0.0.0" });
+  // The fixture feed was generated on 2026-11-07, so it is far older than 48 hours.
+  const strict = output(await call(await connect({ cacheRoot, verifier, maxFeedAgeHours: 1e9 }), "feed_status"));
+  assert.equal(strict.max_age_hours, 1e9);
+  assert.deepEqual(strict.warnings, []);
+  const stale = output(await call(await connect({ cacheRoot, verifier, maxFeedAgeHours: 48 }), "feed_status"));
+  assert.equal(stale.max_age_hours, 48);
+  assert.ok(stale.warnings.some((w: string) => /older than the configured maximum of 48 hours/.test(w)), stale.warnings.join("\n"));
+});
+
+test("zdh-mcp: ZDH_FEED_MAX_AGE_HOURS reaches feed_status over stdio; a bad value stops the server with a message", async () => {
+  const cacheRoot = seededCache();
+  const env = { ...(process.env as Record<string, string>), ZDH_CACHE_DIR: cacheRoot };
+  const client = new Client({ name: "zdh-env-test", version: "0.0.0" });
+  await client.connect(new StdioClientTransport({ command: process.execPath, args: [serverEntry], cwd: repo, env: { ...env, ZDH_FEED_MAX_AGE_HOURS: "7" } }));
+  try {
+    assert.equal(output(await call(client, "feed_status")).max_age_hours, 7);
+  } finally {
+    await client.close();
+  }
+  const bad = spawnSync(process.execPath, [serverEntry], { cwd: repo, env: { ...env, ZDH_FEED_MAX_AGE_HOURS: "soon" }, encoding: "utf8", input: "" });
+  assert.equal(bad.status, 2);
+  assert.match(bad.stderr, /ZDH_FEED_MAX_AGE_HOURS/);
 });

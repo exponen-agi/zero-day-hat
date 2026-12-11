@@ -31,10 +31,22 @@ export interface ServerOptions {
   cacheRoot: string;
   /** For tests. Only the OSV client in scan uses it; explain_finding and propose_fix never fetch. */
   fetch?: typeof fetch;
-  /** A feed older than this gets a staleness warning. */
+  /** A feed older than this gets a staleness warning. Default 48. zdh-mcp sets it from ZDH_FEED_MAX_AGE_HOURS. */
   maxFeedAgeHours?: number;
   /** For tests. Defaults to the verifier configured by the ZDH_FEED_* environment variables and the pinned Sigstore trust root. */
   verifier?: () => Verifier;
+}
+
+/**
+ * The maximum feed age in hours: $ZDH_FEED_MAX_AGE_HOURS, else 48 (the default of the CLI's
+ * --max-feed-age-hours). A value that is not a non-negative number throws, as the CLI refuses one.
+ */
+export function maxFeedAgeFromEnv(env: Record<string, string | undefined> = process.env): number {
+  const raw = env.ZDH_FEED_MAX_AGE_HOURS;
+  if (raw === undefined || raw === "") return 48;
+  const hours = Number(raw);
+  if (!Number.isFinite(hours) || hours < 0) throw new Error(`ZDH_FEED_MAX_AGE_HOURS must be a number of hours, got "${raw}"`);
+  return hours;
 }
 
 const read = (rel: string) => JSON.parse(readFileSync(new URL(rel, import.meta.url), "utf8"));
@@ -221,9 +233,9 @@ export function createServer(options: ServerOptions): McpServer {
   server.registerTool(
     "feed_status",
     {
-      description: "Report the feed in use: version, whether its signature was verified, age, tiers and engine compatibility, or why no feed is used.",
+      description: "Report the feed in use: version, whether its signature was verified, age, the maximum age allowed (max_age_hours), tiers and engine compatibility, or why no feed is used.",
     },
-    () => run(async () => (await feed()).status),
+    () => run(async () => ({ ...(await feed()).status, max_age_hours: maxFeedAgeHours })),
   );
 
   return server;

@@ -1,6 +1,6 @@
-# MCP tool contracts (v0.1, planned)
+# MCP tool contracts (v0.1)
 
-Status: pre-alpha contract. The four v0.1 tools are served over stdio by `packages/mcp-server`
+Status: pre-alpha, implemented. The four v0.1 tools are served over stdio by `packages/mcp-server`
 (`zdh-mcp`) and are the same commands as the `zdh` CLI. Types refer to the JSON Schemas in
 [`schemas/`](../../../schemas/). All tools return structured JSON, as `structuredContent` and as the
 same JSON in a text block. Errors are MCP error results (`isError: true`) whose JSON is
@@ -59,13 +59,23 @@ Output:
                 "references": [{ "type": "string", "url": "string" }], "upstream": "string" },
   "stages": [{ "name": "match | usage | exposure", "status": "string", "reason": "string" }],
   "overlay": { "used": true, "id": "string | null", "feed_version": "string | null",
-               "evidence": ["overlay evidence entry"], "note": "string" },
-  "exploit_status": { "status": "string", "source": "string" },
+               "evidence": ["overlay evidence entry"], "note": "string",
+               "provenance": { "drafted_by": "llm | human", "reviewed": true,
+                               "reviewed_by": ["string"], "reviewed_on": "string | null" } | null },
+  "exploit_status": { "status": "string", "source": "string", "reviewed": true | false | null },
   "limits": ["string, one per stage that was unknown or skipped"] }
 ```
 
 Rules: reads the saved scan and the local OSV cache only. Never calls the network. `summary` and
 `references` are upstream text, present only when the record is cached; `upstream` says which.
+Review marker: every claim that comes from an overlay, `exploit_status` here, is only as good as
+its review. `overlay.provenance` is copied from the overlay's
+`provenance` and is `null` when no overlay was joined. `reviewed` is `true` only when
+`reviewed_by` is not empty and `reviewed_on` is set, the same test the drop rule uses. An overlay
+with `reviewed: false` is an unreviewed draft: `exploit_status.reviewed` is `false` too, and
+`exploit_status.source` says "unreviewed `<drafted_by>` draft, not confirmed by a person". A client
+must not present such a status as a plain fact. `exploit_status.reviewed` is `null` when there is
+no overlay. These fields change which findings are shown in no way.
 Errors: `FINDING_NOT_FOUND`.
 
 ## propose_fix
@@ -93,11 +103,22 @@ Errors: `FINDING_NOT_FOUND`.
 
 Input: none.
 
-Output: `{ "version", "signature_verified", "generated_at", "age_hours", "tiers": {hot, warm, cold},
-"min_engine_version", "engine_compatible": true, "signer", "failure", "warnings" }`.
+Output: `{ "version", "signature_verified", "generated_at", "age_hours", "max_age_hours",
+"tiers": {hot, warm, cold}, "min_engine_version", "engine_compatible": true, "signer", "failure",
+"warnings" }`.
 
 Rules: reports failure details when verification failed and the engine fell back to the previous bundle.
-This build has no Sigstore verifier, so it never reports a feed as verified: `failure` says why.
+The stored feed is verified again on every call (Sigstore bundle over `manifest.json`, offline,
+against the pinned trust root and the configured signer; see
+[`packages/engine/trust/README.md`](../../../packages/engine/trust/README.md)). Only a feed that
+verifies is reported as verified and used. With none stored, or one that fails, `signature_verified`
+is `false`, `version` is `null` and `failure` says why.
+
+`max_age_hours` is the maximum feed age in effect. A feed older than it adds a warning
+("older than the configured maximum of N hours"). The server reads it when it starts, from
+`ZDH_FEED_MAX_AGE_HOURS` (hours, a number of 0 or more), default 48, the default of the CLI's
+`--max-feed-age-hours`. A bad value stops `zdh-mcp` with exit code 2 and a message. No tool input
+sets it, and no tool installs a feed: that is `zdh feed-update`, outside the MCP server.
 
 ## apply_fix (v0.3, not part of v0.1)
 
