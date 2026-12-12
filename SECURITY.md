@@ -1,7 +1,10 @@
 # Security policy
 
+How to report a vulnerability in Zero-Day Hat itself, and what is in scope.
+
 Zero-Day Hat is a security project, so reports about its own security are welcome and taken
-seriously. The project is pre-alpha. Nothing is released yet.
+seriously. The project is pre-alpha: the code runs from a source checkout and is not
+packaged, and the feed has one signed pre-release.
 
 ## Reporting a vulnerability
 
@@ -14,7 +17,7 @@ already have a fix idea, include it.
 
 ## Scope
 
-In scope, including at the design level while code does not yet exist:
+In scope, in the code and in the design of parts not built yet:
 
 - **Feed poisoning:** ways to get a false or malicious overlay, rule or watchlist entry
   accepted into the feed or the engine.
@@ -33,8 +36,8 @@ need an attacker who already controls the maintainer's machine.
 
 ## Supported versions
 
-There are no released versions. Once a release exists, this section will list which
-versions receive security fixes.
+There is no stable release and no published package. Once a stable release exists, this
+section will list which versions receive security fixes.
 
 ## What to expect
 

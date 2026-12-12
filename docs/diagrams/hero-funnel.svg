@@ -1,0 +1,125 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 560" width="1200" height="560" role="img" aria-labelledby="t d">
+<title id="t">How Zero-Day Hat narrows advisories to the ones that apply</title>
+<desc id="d">Lockfiles from your repo are read on your machine. Only ecosystem and package name are sent to OSV, and overlays come from a feed verified with Sigstore. Each advisory passes three gates: match (is this version affected), usage (does your code import or call it) and exposure (can an attacker reach it). Survivors become surfaced findings, which you can explain or turn into a dry-run fix proposal. Branch and pull request after your approval is planned for v0.3, and LLM triage is optional and not wired yet. Match drops unaffected versions, usage drops only with a reviewed overlay, exposure does not drop yet, and every drop is logged with its reason.</desc>
+<style>
+svg{--bg:#ffffff;--ink:#121212;--red:#e3120b;--slate:#2e6f8e;--panel:#e3ecf0;--muted:#5b6670;--rule:#c3ced4}
+@media (prefers-color-scheme: dark){svg{--bg:#10191e;--ink:#e8edf0;--red:#ff5a4e;--slate:#6fb3d2;--panel:#1b2a32;--muted:#93a3ad;--rule:#3a4c56}}
+.bg{fill:var(--bg)}
+text{fill:var(--ink);font-family:Inter,system-ui,-apple-system,"Segoe UI",Helvetica,Arial,sans-serif;font-size:13px}
+.d{font-family:Georgia,"Source Serif 4",serif;font-weight:600}
+.m{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;font-size:12px}
+.mu{fill:var(--muted)}.sm{font-size:12px}.it{font-style:italic}.b{font-weight:600}
+.rt{fill:var(--red)}.st{fill:var(--slate)}
+.kick{fill:var(--red)}
+.panel{fill:var(--panel);stroke:var(--slate);stroke-width:1.2}
+.box{fill:var(--bg);stroke:var(--ink);stroke-width:1}
+.ext{fill:var(--bg);stroke:var(--muted);stroke-width:1}
+.hot{fill:var(--bg);stroke:var(--red);stroke-width:1.6}
+.plan{fill:none;stroke:var(--muted);stroke-width:1;stroke-dasharray:5 4}
+.bound{fill:none;stroke:var(--ink);stroke-width:1}
+.rule{stroke:var(--rule);stroke-width:1}
+.ln{fill:none;stroke:var(--slate);stroke-width:1.4}
+.lnr{fill:none;stroke:var(--red);stroke-width:1.6}
+.lnm{fill:none;stroke:var(--muted);stroke-width:1}
+.lnd{fill:none;stroke:var(--muted);stroke-width:1.1;stroke-dasharray:4 3}
+.mk{fill:var(--slate)}.mkr{fill:var(--red)}.mkm{fill:var(--muted)}
+</style>
+<defs>
+<marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mk" d="M0 0L10 5L0 10z"/></marker>
+<marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mkr" d="M0 0L10 5L0 10z"/></marker>
+<marker id="am" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mkm" d="M0 0L10 5L0 10z"/></marker>
+</defs>
+<rect class="bg" width="1200" height="560"/>
+<rect class="kick" x="40" y="20" width="36" height="5"/>
+<text class="d" x="40" y="54" style="font-size:26px">Only the advisories that apply to your code come out</text>
+<text class="mu" x="40" y="80" style="font-size:14px">Your lockfiles go in, every matching advisory is checked, and nothing is dropped silently.</text>
+
+<!-- external sources -->
+<rect class="ext" x="40" y="102" width="250" height="44"/>
+<text class="b" x="56" y="122">OSV (api.osv.dev)</text>
+<text class="mu sm" x="56" y="138">public advisory database</text>
+<rect class="ext" x="330" y="102" width="280" height="44"/>
+<text class="b" x="346" y="122">Signed feed (overlays)</text>
+<text class="mu sm" x="346" y="138">verified with Sigstore before use</text>
+
+<!-- machine boundary -->
+<rect class="bound" x="24" y="190" width="1152" height="310"/>
+<text class="b" x="40" y="486">Your machine — source code never leaves</text>
+
+<!-- OSV query -->
+<line class="lnm" x1="148" y1="218" x2="148" y2="148" marker-start="url(#am)" marker-end="url(#am)"/>
+<text class="mu sm it" x="158" y="176">ecosystem + package name only</text>
+<!-- feed in -->
+<line class="lnm" x1="467" y1="148" x2="467" y2="262" marker-end="url(#am)"/>
+<text class="mu sm it" x="477" y="176">joined to advisories by ID</text>
+
+<!-- repo -->
+<rect class="box" x="48" y="220" width="200" height="170"/>
+<text class="d" x="64" y="248" style="font-size:18px">Your repo</text>
+<text class="m" x="64" y="276">package-lock.json</text>
+<text class="m" x="64" y="294">requirements.txt</text>
+<text class="m" x="64" y="312">poetry.lock</text>
+<text class="m" x="64" y="330">uv.lock</text>
+<text class="m" x="64" y="348">Pipfile.lock</text>
+<text class="mu sm" x="64" y="376">lockfiles read, nothing run</text>
+
+<!-- flow -->
+<line class="ln" x1="248" y1="300" x2="296" y2="300" marker-end="url(#a)"/>
+
+<!-- gates -->
+<polygon class="panel" points="300,215 460,230 460,370 300,385"/>
+<text class="d" x="380" y="290" text-anchor="middle" style="font-size:17px"><tspan class="st">1</tspan>  Match</text>
+<text x="380" y="312" text-anchor="middle">Is this version</text>
+<text x="380" y="328" text-anchor="middle">affected?</text>
+
+<polygon class="panel" points="475,230 645,245 645,355 475,370"/>
+<text class="d" x="560" y="290" text-anchor="middle" style="font-size:17px"><tspan class="st">2</tspan>  Usage</text>
+<text x="560" y="312" text-anchor="middle">Does your code</text>
+<text x="560" y="328" text-anchor="middle">import or call it?</text>
+
+<polygon class="panel" points="660,245 830,260 830,340 660,355"/>
+<text class="d" x="745" y="290" text-anchor="middle" style="font-size:17px"><tspan class="st">3</tspan>  Exposure</text>
+<text x="745" y="312" text-anchor="middle">Can an attacker</text>
+<text x="745" y="328" text-anchor="middle">reach it?</text>
+
+<line class="lnr" x1="830" y1="300" x2="866" y2="300" marker-end="url(#ar)"/>
+
+<!-- drops -->
+<line class="lnd" x1="380" y1="384" x2="380" y2="428" marker-end="url(#am)"/>
+<text class="mu sm" x="390" y="412">version not affected</text>
+<line class="lnd" x1="560" y1="370" x2="560" y2="428" marker-end="url(#am)"/>
+<text class="mu sm" x="570" y="412">only with a reviewed overlay</text>
+<text class="mu sm" x="745" y="378" text-anchor="middle">does not drop yet</text>
+<rect class="ext" x="300" y="430" width="530" height="34"/>
+<text class="b" x="316" y="452">Dropped, with the reason logged</text>
+<text class="mu" x="528" y="452">— never silent</text>
+
+<!-- outputs -->
+<rect class="plan" x="870" y="206" width="280" height="34"/>
+<text class="mu sm" x="886" y="228">LLM triage (optional, not wired yet)</text>
+<line class="lnd" x1="1010" y1="240" x2="1010" y2="272"/>
+
+<rect class="hot" x="870" y="272" width="280" height="56"/>
+<text class="d rt" x="886" y="297" style="font-size:18px">Surfaced findings</text>
+<text class="mu sm" x="886" y="316">each with the evidence for it</text>
+
+<line class="ln" x1="919" y1="328" x2="919" y2="350" marker-end="url(#a)"/>
+<line class="ln" x1="1065" y1="328" x2="1065" y2="350" marker-end="url(#a)"/>
+<rect class="box" x="870" y="352" width="98" height="34"/>
+<text x="919" y="374" text-anchor="middle">explain</text>
+<rect class="box" x="980" y="352" width="170" height="34"/>
+<text x="1065" y="374" text-anchor="middle">propose fix (dry run)</text>
+
+<line class="lnd" x1="1065" y1="386" x2="1065" y2="408" marker-end="url(#am)"/>
+<rect class="plan" x="870" y="410" width="280" height="50"/>
+<text class="mu" x="886" y="431">Branch + PR after your approval</text>
+<text class="mu sm b" x="886" y="449">Planned (v0.3)</text>
+
+<!-- legend -->
+<rect class="panel" x="40" y="520" width="14" height="14"/>
+<text class="mu sm" x="62" y="532">Works today, on your machine</text>
+<rect class="hot" x="260" y="520" width="14" height="14"/>
+<text class="mu sm" x="282" y="532">What reaches you</text>
+<rect class="plan" x="410" y="520" width="14" height="14"/>
+<text class="mu sm" x="432" y="532">Planned or optional</text>
+</svg>
