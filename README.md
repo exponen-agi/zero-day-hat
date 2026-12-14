@@ -14,7 +14,7 @@ Every finding it sets aside is kept with the reason, so you can check its work.
 [![CI](https://github.com/exponen-agi/zero-day-hat/actions/workflows/ci.yml/badge.svg)](https://github.com/exponen-agi/zero-day-hat/actions/workflows/ci.yml)
 ![Node 22.22.2+](https://img.shields.io/badge/node-%E2%89%A522.22.2-339933)
 
-[Quick start](#quick-start) · [Use it from your AI agent](#use-it-from-your-ai-agent) · [How it works](#how-it-works) · [What leaves your machine](#what-leaves-your-machine) · [What works today](#what-works-today) · [Docs](#documentation)
+[Start here](#start-here) · [Two repositories](#how-the-two-repositories-work-together) · [Quick start](#quick-start) · [Use it from your AI agent](#use-it-from-your-ai-agent) · [What works today](#what-works-today) · [What leaves your machine](#what-leaves-your-machine) · [How it works](#how-it-works) · [Docs](#documentation)
 
 </div>
 
@@ -23,6 +23,22 @@ Every finding it sets aside is kept with the reason, so you can check its work.
 > **Status: pre-alpha.** The engine, CLI and MCP server work today and run from source (281 tests pass).
 > Nothing is packaged on npm yet. Some parts are still planned. The [status table](#what-works-today)
 > says exactly which.
+
+## Start here
+
+Pick the path that matches why you are here. You do not need a security background for any of them.
+
+| I am | I want to | Start with |
+| :-- | :-- | :-- |
+| A decision maker, engineering manager or product manager | Decide whether to run a pilot on our own repositories | [Evaluate Zero-Day Hat for your team](docs/evaluate.md) (10 minutes) |
+| A developer, new to security tools | Scan one of my projects and connect my AI agent | [Quick start](docs/quickstart.md) (10 minutes) |
+| An engineer setting it up properly | Add the signed feed, use it over MCP, run it in CI | [Getting started](docs/getting-started.md) (15 minutes) |
+| A security reviewer | Check what it sends, stores and trusts | [Technical design](docs/architecture.md) and [threat model](docs/threat-model.md) |
+| A contributor | Fix, extend or review something | [CONTRIBUTING.md](CONTRIBUTING.md) |
+
+Zero-Day Hat is **two repositories that work together**: this one is the tool, and
+[zero-day-hat-feed](https://github.com/exponen-agi/zero-day-hat-feed) is the knowledge it downloads.
+You only install this one. See [how they work together](#how-the-two-repositories-work-together).
 
 ## Why this exists
 
@@ -69,7 +85,42 @@ The extra knowledge ("the bug is in these four functions") comes from a small, s
 [How an overlay works](https://github.com/exponen-agi/zero-day-hat-feed#what-an-overlay-adds).
 Output above is trimmed from real runs.
 
+## How the two repositories work together
+
+Zero-Day Hat is split into a tool and the knowledge the tool uses. They live in separate repositories so the
+knowledge can be reviewed, signed and released on its own schedule.
+
+```text
+ zero-day-hat (this repo)                        zero-day-hat-feed
+ the tool you install and run                    data only: nothing to install or run
+ ──────────────────────────────                  ───────────────────────────────────────
+ CLI (zdh) and MCP server (zdh-mcp)   reads ◄──  overlays: small reviewed files that add
+ engine, agent skill, schemas, docs   signed     "which function, when exploitable, how to
+                                      releases   fix" to an existing advisory ID
+```
+
+How they coordinate, step by step:
+
+1. **You install only this repository** and run `zdh scan` on your project, or let your AI agent call it.
+2. **The engine reads your lockfiles** (the files that pin your dependency versions) and asks
+   [OSV](https://osv.dev), a public advisory database, which known vulnerabilities exist for those packages.
+3. **Maintainers of the feed repository write overlays.** An overlay is a small file keyed by an advisory ID
+   that says which functions are affected and how to fix it, with an evidence link for every claim. Each one
+   arrives as a pull request and is reviewed.
+4. **A release of the feed is built and signed** by that repository's CI.
+5. **`zdh feed-update` downloads the release** and checks its signature and every file hash on your machine
+   before using it.
+6. **The engine uses the overlays** to check whether your code actually uses the vulnerable part.
+
+**Without the feed, the tool still works:** it matches your versions against OSV, like other scanners. The
+feed is what lets it go further. Only an overlay a person has reviewed can set a finding aside.
+
+The feed is **not a copy** of any advisory database. Advisory facts stay upstream in OSV, GitHub Advisories and
+CISA KEV. The feed adds only what they lack. [Read the feed README](https://github.com/exponen-agi/zero-day-hat-feed).
+
 ## Quick start
+
+New to this? The [quick start guide](docs/quickstart.md) walks through the same steps in plain words.
 
 You need Node.js 22.22.2 or newer and git. Packages are not on npm yet, so you run it from a clone.
 
@@ -119,6 +170,10 @@ example Claude Code, Cursor or Claude Desktop. Add it to your client's MCP confi
 }
 ```
 
+You do not start the server or keep it running yourself. Your agent launches it in the background when the
+agent starts, talks to it over standard input and output, and stops it when the agent exits. You register it
+once.
+
 Then ask your agent something like *"Scan /path/to/my-app for vulnerabilities that matter and explain the most
 serious one."* Per-client setup steps are in the [getting started guide](docs/getting-started.md).
 
@@ -132,7 +187,44 @@ serious one."* Per-client setup steps are in the [getting started guide](docs/ge
 None of the tools write to your repository. Opening a branch and a pull request after your approval is
 planned for v0.3. For scheduled checks, there is an [agent skill](skills/zero-day-hat/SKILL.md).
 
+## What works today
+
+| Capability | Status | Notes |
+| :-- | :-- | :-- |
+| Read npm and Python lockfiles | **Works today** | `package-lock.json` v2/v3, `requirements*.txt` (exact pins), `poetry.lock`, `uv.lock`, `Pipfile.lock`. yarn and pnpm are reported as unsupported |
+| Match versions against OSV | **Works today** | npm semver and Python PEP 440 ranges, cached, offline mode |
+| Verify the signed feed | **Works today** | Sigstore signature checked offline against a pinned trust root, then every file hash. Rollback refused |
+| Usage check from overlays | **Partial** | Import and symbol-name check, no call graph. Can drop only a direct npm dependency. All 8 overlays in the feed are unreviewed drafts, so **no finding is dropped at this step yet** |
+| Exposure check | **Partial** | Reads `internet_facing` from a fingerprint passed over MCP. Never drops. The CLI has no input for it yet |
+| `explain` and `propose-fix` (dry run) | **Works today** | Diffs for direct npm dependencies pinned to a plain version. Otherwise a test plan and mitigations |
+| MCP server (`zdh-mcp`) | **Works today** | 4 tools over stdio. No offline option, and it cannot download a feed (use the CLI) |
+| LLM triage | **Partial** | A library with a test-only provider. Not called by the CLI or MCP server, so no LLM is used |
+| Replay benchmark | **Works today** | 26 past advisories, 52 cases: 22 of 22 vulnerable versions surfaced, 22 of 22 fixed versions dropped. This tests the match step only |
+| Noise reduction on real repositories | **Not measured yet** | The pilot on 5 to 10 real repositories is the test that decides whether the project continues |
+| Fix branch and PR after approval | Planned (v0.3) | |
+| Runtime collector (what is actually deployed) | Planned (v0.2) | |
+| Hosted (managed) edition | Planned (v0.4) | |
+| Learning loop that proposes rule changes | Planned (v0.5) | A person approves each one |
+
+Milestones are in [ROADMAP.md](ROADMAP.md), and the ordered next steps are in [intent/NEXT.md](intent/NEXT.md).
+What the project is for, and when it should stop, is in [intent/INTENT.md](intent/INTENT.md).
+
+## What leaves your machine
+
+| What is sent | To | When | How to stop it |
+| :-- | :-- | :-- | :-- |
+| Ecosystem and package name, for example `npm` and `lodash`. Never versions, paths, file contents or the repository name | `api.osv.dev` | `scan`, with answers cached for 24 hours | `zdh scan --offline` uses only the cache |
+| Nothing. A download only | `github.com` releases of the feed repository | `zdh feed-update` | Copy the feed in and use `zdh feed-update --from-dir` |
+| Tool results: package names, versions, advisory IDs, reasons with file paths and line numbers | Your AI agent, and the model behind it | When you use the MCP server | Use the CLI. This is your agent's data path, not the engine's |
+
+That is the full list today. The engine itself makes no LLM calls, no telemetry and no account. Private package names are
+sent to OSV, because a lookup needs the name. The rule behind this list is
+[principle II of the constitution](.specify/memory/constitution.md), and the full table, with what is written
+to disk, is in the [technical design](docs/architecture.md).
+
 ## How it works
+
+This section and the next ones are for engineers who want the detail. You do not need them to get started.
 
 ```text
  YOUR MACHINE ──────────────────────────────────────────────────────────────────────────────────
@@ -176,61 +268,13 @@ Four rules hold everywhere:
 Full detail for engineers: [Technical design](docs/architecture.md), with file-level references, and the exact
 [filtering rules](docs/filtering-pipeline.md).
 
-## What leaves your machine
-
-| What is sent | To | When | How to stop it |
-| :-- | :-- | :-- | :-- |
-| Ecosystem and package name, for example `npm` and `lodash`. Never versions, paths, file contents or the repository name | `api.osv.dev` | `scan`, with answers cached for 24 hours | `zdh scan --offline` uses only the cache |
-| Nothing. A download only | `github.com` releases of the feed repository | `zdh feed-update` | Copy the feed in and use `zdh feed-update --from-dir` |
-| Tool results: package names, versions, advisory IDs, reasons with file paths and line numbers | Your AI agent, and the model behind it | When you use the MCP server | Use the CLI. This is your agent's data path, not the engine's |
-
-That is the full list today. The engine itself makes no LLM calls, no telemetry and no account. Private package names are
-sent to OSV, because a lookup needs the name. The rule behind this list is
-[principle II of the constitution](.specify/memory/constitution.md), and the full table, with what is written
-to disk, is in the [technical design](docs/architecture.md).
-
-## What works today
-
-| Capability | Status | Notes |
-| :-- | :-- | :-- |
-| Read npm and Python lockfiles | **Works today** | `package-lock.json` v2/v3, `requirements*.txt` (exact pins), `poetry.lock`, `uv.lock`, `Pipfile.lock`. yarn and pnpm are reported as unsupported |
-| Match versions against OSV | **Works today** | npm semver and Python PEP 440 ranges, cached, offline mode |
-| Verify the signed feed | **Works today** | Sigstore signature checked offline against a pinned trust root, then every file hash. Rollback refused |
-| Usage check from overlays | **Partial** | Import and symbol-name check, no call graph. Can drop only a direct npm dependency. All 8 overlays in the feed are unreviewed drafts, so **no finding is dropped at this step yet** |
-| Exposure check | **Partial** | Reads `internet_facing` from a fingerprint passed over MCP. Never drops. The CLI has no input for it yet |
-| `explain` and `propose-fix` (dry run) | **Works today** | Diffs for direct npm dependencies pinned to a plain version. Otherwise a test plan and mitigations |
-| MCP server (`zdh-mcp`) | **Works today** | 4 tools over stdio. No offline option, and it cannot download a feed (use the CLI) |
-| LLM triage | **Partial** | A library with a test-only provider. Not called by the CLI or MCP server, so no LLM is used |
-| Replay benchmark | **Works today** | 26 past advisories, 52 cases: 22 of 22 vulnerable versions surfaced, 22 of 22 fixed versions dropped. This tests the match step only |
-| Noise reduction on real repositories | **Not measured yet** | The pilot on 5 to 10 real repositories is the test that decides whether the project continues |
-| Fix branch and PR after approval | Planned (v0.3) | |
-| Runtime collector (what is actually deployed) | Planned (v0.2) | |
-| Hosted (managed) edition | Planned (v0.4) | |
-| Learning loop that proposes rule changes | Planned (v0.5) | A person approves each one |
-
-Milestones are in [ROADMAP.md](ROADMAP.md), and the ordered next steps are in [intent/NEXT.md](intent/NEXT.md).
-What the project is for, and when it should stop, is in [intent/INTENT.md](intent/INTENT.md).
-
-## Two repositories
-
-```text
- zero-day-hat (this repo)                       zero-day-hat-feed
- ─────────────────────────                      ─────────────────────────────────
- the engine, CLI, MCP server,      reads ◄───   overlays: small reviewed files that add
- agent skill, schemas, docs        signed       "which function, when exploitable, how to
-                                   releases     fix" to an existing advisory ID
-```
-
-The feed is **not a copy** of any advisory database. Advisory facts stay upstream in OSV, GitHub Advisories and
-CISA KEV. The feed adds only what they lack, with an evidence link for every claim.
-[Read the feed README](https://github.com/exponen-agi/zero-day-hat-feed).
-
 ## Documentation
 
 | If you want to | Read |
 | :-- | :-- |
-| Try it in 10 minutes | [Getting started](docs/getting-started.md) |
-| Decide whether it fits your team | [Why Zero-Day Hat](docs/why-zero-day-hat.md), then [What works today](#what-works-today) |
+| Try it in 10 minutes, no security background needed | [Quick start](docs/quickstart.md) |
+| Set it up fully: feed, MCP, CI, troubleshooting | [Getting started](docs/getting-started.md) |
+| Decide whether to run a pilot | [Evaluate Zero-Day Hat for your team](docs/evaluate.md), [Why Zero-Day Hat](docs/why-zero-day-hat.md), then [What works today](#what-works-today) |
 | Review it for your organisation (security, CTO) | [Technical design](docs/architecture.md), [Threat model](docs/threat-model.md), [Deployment](docs/deployment.md) |
 | Understand every filtering rule | [Filtering pipeline](docs/filtering-pipeline.md) |
 | Look up a term | [Glossary](docs/glossary.md) |

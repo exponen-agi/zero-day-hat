@@ -8,6 +8,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Docs for people new to the project: a plain-language [quick start](docs/quickstart.md) for developers
+  without a security background, and [Evaluate Zero-Day Hat for your team](docs/evaluate.md) for decision
+  makers weighing a pilot. The README now opens with a "Start here" table of reading paths and explains how
+  this repository and zero-day-hat-feed work together, before the technical detail.
 - `explain_finding` and `zdh explain` now say whether the overlay behind a claim was reviewed:
   `overlay.provenance` (`drafted_by`, `reviewed`, `reviewed_by`, `reviewed_on`) and
   `exploit_status.reviewed` are new, and the CLI prints a warning line for an unreviewed draft.
