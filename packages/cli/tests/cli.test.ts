@@ -250,6 +250,18 @@ test("propose-fix: prints the diff and test plan, says nothing was changed, exit
   assert.match(json.stderr, /Nothing was changed\./);
 });
 
+test("propose-fix: with a second surfaced advisory on the same package, one bump that clears both", () => {
+  const cache = seededFixCache();
+  // A second fake advisory on example-package 1.2.3, fixed only in 1.2.6.
+  const second = { id: "EXAMPLE-0003", modified: "2026-11-07T00:00:00Z", affected: [{ package: { ecosystem: "npm", name: "example-package" }, ranges: [{ type: "SEMVER", events: [{ introduced: "0" }, { fixed: "1.2.6" }] }] }] };
+  writeFileSync(join(cache, "osv", "packages", "npm", "example-package.json"), JSON.stringify({ fetched_at: new Date().toISOString(), data: [advisory, second] }));
+  run(["scan", fixRepo, "--offline"], cache);
+  const r = run(["propose-fix", "EXAMPLE-0001:npm:example-package@1.2.3:package-lock.json", fixRepo], cache);
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /^\+    "example-package": "\^1\.2\.6"$/m);
+  assert.match(r.stdout, /this also fixes EXAMPLE-0003/);
+});
+
 test("propose-fix with no known fix: kind none and the mitigations, still exit 0", () => {
   const cache = seededCache();
   run(["scan", repo, "--offline"], cache);

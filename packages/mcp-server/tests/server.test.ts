@@ -244,6 +244,17 @@ test("propose_fix: a dependency bump as a dry run; the fixture tree stays byte-i
   assert.deepEqual(treeHash(fixRepo), before);
 });
 
+test("propose_fix: with a second surfaced advisory on the same package, one bump that clears both", async () => {
+  const cacheRoot = seededCache();
+  const second = { id: "EXAMPLE-0003", modified: "2026-11-07T00:00:00Z", affected: [{ package: { ecosystem: "npm", name: "example-package" }, ranges: [{ type: "SEMVER", events: [{ introduced: "0" }, { fixed: "1.2.6" }] }] }] };
+  writeFileSync(join(cacheRoot, "osv", "packages", "npm", "example-package.json"), JSON.stringify({ fetched_at: new Date().toISOString(), data: [advisory, second] }));
+  const client = await connect({ cwd: fixRepo, cacheRoot });
+  await call(client, "scan", {});
+  const p = output(await call(client, "propose_fix", { id: "EXAMPLE-0001:npm:example-package@1.2.3:package-lock.json" }));
+  assert.match(p.diff, /^\+ {4}"example-package": "\^1\.2\.6"$/m);
+  assert.match(p.summary, /this also fixes EXAMPLE-0003/);
+});
+
 test("propose_fix with no known fix: kind none with mitigations, not an error; tree unchanged", async () => {
   const before = treeHash(repo);
   const client = await connect();

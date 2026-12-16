@@ -16,6 +16,7 @@ import {
   loadLastScan,
   parseOverlays,
   proposeFix,
+  relatedFindings,
   saveLastScan,
   scan,
   unreviewedWarning,
@@ -124,7 +125,8 @@ async function main(argv: string[]): Promise<number> {
     if (!id) throw new UsageError(`${command} needs a finding ID`);
     const repoPath = resolve(path ?? ".");
     // FindingNotFoundError when there is no saved scan or no such ID; it says to run zdh scan first.
-    const finding = findFinding(loadLastScan(root, repoPath)?.result ?? null, id);
+    const saved = loadLastScan(root, repoPath)?.result ?? null;
+    const finding = findFinding(saved, id);
     const loaded = await feed(root, feedDir, maxAgeHours);
     // Read offline from the cache that zdh scan filled: neither command calls the network.
     const osvCacheDir = join(root, "osv");
@@ -135,7 +137,8 @@ async function main(argv: string[]): Promise<number> {
       return 0;
     }
     const record = (await cachedAdvisory(osvCacheDir, finding))?.record ?? null;
-    const proposal = proposeFix(finding, repoPath, record, { overlay: joinedOverlay(finding, loaded.overlays, loaded.status.version) });
+    const related = await relatedFindings(saved!.findings, finding, osvCacheDir);
+    const proposal = proposeFix(finding, repoPath, record, { overlay: joinedOverlay(finding, loaded.overlays, loaded.status.version), related });
     if (values.json) {
       console.log(JSON.stringify(proposal, null, 2));
       console.error(DRY_RUN);

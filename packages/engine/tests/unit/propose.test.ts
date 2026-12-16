@@ -172,3 +172,41 @@ test("a location outside the repository is refused, not read", () => {
   assert.equal(p.kind, "none");
   assert.match(p.summary, /outside the repository/);
 });
+
+// Several advisories on one installed copy, as for lodash 4.17.20: each has its own first fixed version.
+const withId = (id: string, ...ranges: Record<string, string>[][]): OsvRecord => ({ ...rangeAdvisory("npm", "example-package", ...ranges), id });
+const own = withId("EXAMPLE-0101", [{ introduced: "0" }, { fixed: "1.2.4" }]);
+const later = withId("EXAMPLE-0102", [{ introduced: "0" }, { fixed: "1.3.0" }]);
+const between = withId("EXAMPLE-0103", [{ introduced: "0" }, { fixed: "1.2.6" }]);
+const related = (...records: (OsvRecord | [string, null])[]) =>
+  records.map((r) => (Array.isArray(r) ? { finding: findingFor(npm("example-package", "1.2.3"), withId(r[0], [{ introduced: "0" }, { fixed: "9.9.9" }])), record: null } : { finding: findingFor(npm("example-package", "1.2.3"), r), record: r }));
+
+test("with other surfaced advisories on the same copy, the target is the lowest version that clears all of them", () => {
+  const finding = findingFor(npm("example-package", "1.2.3"), own);
+  const p = proposeFix(finding, repo, own, { related: related(later, between) });
+  assert.equal(p.kind, "dependency_bump");
+  assert.match(p.diff, /^\+ {4}"example-package": "\^1\.3\.0"$/m);
+  assert.equal(p.summary, 'Bump example-package from 1.2.3 to 1.3.0 in package.json ("^1.2.0" to "^1.3.0"); this also fixes EXAMPLE-0102, EXAMPLE-0103.');
+  assert.ok(p.test_plan.some((s) => s.includes(finding.id) && s.includes("EXAMPLE-0101, EXAMPLE-0102, EXAMPLE-0103")), p.test_plan.join("\n"));
+});
+
+test("when no single version clears every advisory, the target is this advisory's own, and the summary names what stays", () => {
+  // EXAMPLE-0104 also affects every version from 1.2.4 on, so nothing above 1.2.3 clears it.
+  const never = withId("EXAMPLE-0104", [{ introduced: "0" }, { fixed: "1.2.4" }], [{ introduced: "1.2.4" }]);
+  const finding = findingFor(npm("example-package", "1.2.3"), own);
+  const p = proposeFix(finding, repo, own, { related: related(never, between) });
+  assert.match(p.diff, /^\+ {4}"example-package": "\^1\.2\.4"$/m);
+  assert.equal(p.summary, 'Bump example-package from 1.2.3 to 1.2.4 in package.json ("^1.2.0" to "^1.2.4"); it does not fix EXAMPLE-0103, EXAMPLE-0104, because no single fixed version clears every advisory on example-package 1.2.3.');
+});
+
+test("a related advisory whose record is not cached is left out of the choice and named in the test plan", () => {
+  const finding = findingFor(npm("example-package", "1.2.3"), own);
+  const p = proposeFix(finding, repo, own, { related: related(between, ["EXAMPLE-0105", null]) });
+  assert.match(p.diff, /"\^1\.2\.6"$/m);
+  assert.ok(p.test_plan.includes("Not checked, because its advisory record is not in the local OSV cache: EXAMPLE-0105. Run zdh scan with network access, then propose-fix again."), p.test_plan.join("\n"));
+});
+
+test("related findings are ignored when they are this finding itself, so the output is unchanged", () => {
+  const finding = findingFor(npm("example-package", "1.2.3"), own);
+  assert.deepEqual(proposeFix(finding, repo, own, { related: [{ finding, record: own }] }), proposeFix(finding, repo, own));
+});

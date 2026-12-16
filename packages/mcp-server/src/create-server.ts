@@ -17,6 +17,7 @@ import {
   loadLastScan,
   parseOverlays,
   proposeFix,
+  relatedFindings,
   saveLastScan,
   scan,
   type FeedStatus,
@@ -194,7 +195,8 @@ export function createServer(options: ServerOptions): McpServer {
   /** The finding from the last saved scan of `path`. Throws FindingNotFoundError. */
   const lookup = (id: string, path: string | undefined) => {
     const repoPath = resolve(cwd, path ?? ".");
-    return { repoPath, finding: findFinding(loadLastScan(root, repoPath)?.result ?? null, id) };
+    const saved = loadLastScan(root, repoPath)?.result ?? null;
+    return { repoPath, finding: findFinding(saved, id), findings: saved?.findings ?? [] };
   };
   // Both read offline from the cache that scan filled: neither calls the network.
   const osvCacheDir = join(root, "osv");
@@ -223,10 +225,11 @@ export function createServer(options: ServerOptions): McpServer {
     },
     ({ id, path }) =>
       run(async () => {
-        const { repoPath, finding } = lookup(id, path);
+        const { repoPath, finding, findings } = lookup(id, path);
         const { status, overlays } = await feed();
         const record = (await cachedAdvisory(osvCacheDir, finding))?.record ?? null;
-        return proposeFix(finding, repoPath, record, { overlay: joinedOverlay(finding, overlays, status.version) });
+        const related = await relatedFindings(findings, finding, osvCacheDir);
+        return proposeFix(finding, repoPath, record, { overlay: joinedOverlay(finding, overlays, status.version), related });
       }),
   );
 

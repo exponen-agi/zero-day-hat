@@ -24,7 +24,7 @@ export { compareVersions, normalizeName, supportsEcosystem } from "./versions.ts
 export type { Dependency, ExposureContext, Finding, OsvRecord, Overlay, Stage, Subject } from "./types.ts";
 export { cachedAdvisory, explainFinding, joinedOverlay, unreviewedWarning } from "./explain.ts";
 export type { ExplainContext, Explanation, OverlayProvenance } from "./explain.ts";
-export { proposeFix } from "./fix/propose.ts";
+export { proposeFix, relatedFindings } from "./fix/propose.ts";
 export type { FixProposal, ProposeFixOptions } from "./fix/propose.ts";
 export { FindingNotFoundError, findFinding, loadLastScan, saveLastScan, scanFile } from "./store.ts";
 export type { StoredScan } from "./store.ts";
