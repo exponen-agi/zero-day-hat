@@ -62,6 +62,36 @@ test("scan: exit 0 when nothing is surfaced", () => {
   assert.match(r.stdout, /0 surfaced, 0 watch, 0 dropped/);
 });
 
+test("scan: exit 2 when nothing was checked, because no dependency of a supported ecosystem was read", () => {
+  const folder = (files: Record<string, string>) => {
+    const dir = mkdtempSync(join(tmpdir(), "zdh-cli-repo-"));
+    made.push(dir);
+    for (const [name, text] of Object.entries(files)) writeFileSync(join(dir, name), text);
+    return dir;
+  };
+  const cases = {
+    "no lockfile": folder({ "README.md": "hello\n" }),
+    "only yarn.lock": folder({ "package.json": '{"name":"a"}\n', "yarn.lock": "" }),
+    "only an unreadable lockfile": folder({ "package-lock.json": "not json" }),
+  };
+  for (const [label, dir] of Object.entries(cases)) {
+    for (const json of [false, true]) {
+      const r = run(["scan", dir, "--offline", ...(json ? ["--json"] : [])], seededCache());
+      assert.equal(r.status, 2, `${label}: ${r.stderr}`);
+      assert.match(r.stderr, /nothing was checked: no dependency of a supported ecosystem \(npm, PyPI\) was read/, label);
+      // The normal output is still printed, so the warnings say why.
+      if (json) assert.equal(JSON.parse(r.stdout).summary.surfaced, 0, label);
+      else assert.match(r.stdout, /0 surfaced, 0 watch, 0 dropped/, label);
+    }
+  }
+});
+
+test("scan: a partial scan keeps exit 0 or 1, even when some lockfiles are not covered", () => {
+  // repo-example has a broken Pipfile.lock and a Pipfile without a lockfile next to readable ones.
+  assert.equal(run(["scan", repo, "--offline"], seededCache([])).status, 0);
+  assert.equal(run(["scan", repo, "--offline"], seededCache()).status, 1);
+});
+
 test("scan: exit 2 with a message when OSV data is missing offline, or the path does not exist", () => {
   const empty = mkdtempSync(join(tmpdir(), "zdh-cli-"));
   made.push(empty);
