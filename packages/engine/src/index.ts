@@ -9,7 +9,7 @@ export { checkUsage, readRepo } from "./stages/usage.ts";
 export { checkExposure } from "./stages/exposure.ts";
 export { findOverlay, indexOverlays } from "./overlay.ts";
 export { decideDisposition, isReviewed } from "./disposition.ts";
-export { makeFinding } from "./findings.ts";
+export { makeFinding, mergeAliasedFindings } from "./findings.ts";
 export { scan } from "./scan.ts";
 export type { ScanOptions, ScanResult } from "./scan.ts";
 export { loadFeed } from "./feed/load.ts";

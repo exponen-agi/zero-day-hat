@@ -87,6 +87,15 @@ test("findFinding returns the finding by ID, dropped ones too", () => {
   assert.equal(findFinding(result, dropped.id), dropped);
 });
 
+test("findFinding accepts the ID a merged duplicate had, using the kept finding's aliases", () => {
+  const twin = makeFinding({ ...advisory, aliases: [...(advisory.aliases ?? []), "PYSEC-2099-1"] }, surfaced.subject, { status: "pass", reason: "in range" }, now);
+  const merged: ScanResult = { ...result, findings: [twin] };
+  assert.equal(findFinding(merged, twin.id.replace(/^EXAMPLE-0001:/, "PYSEC-2099-1:")), twin);
+  // Only an alias of that finding, on that same copy, is accepted.
+  assert.throws(() => findFinding(merged, twin.id.replace(/^EXAMPLE-0001:/, "PYSEC-2099-2:")), FindingNotFoundError);
+  assert.throws(() => findFinding(merged, `PYSEC-2099-1:npm:example-package@9.9.9:package-lock.json`), FindingNotFoundError);
+});
+
 test("findFinding: an unknown ID, or no stored scan, is FINDING_NOT_FOUND and says to run zdh scan first", () => {
   for (const [stored, id] of [[result, "EXAMPLE-9999:npm:nope@0.0.0"], [null, surfaced.id]] as const) {
     assert.throws(
