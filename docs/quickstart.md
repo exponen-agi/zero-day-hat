@@ -90,7 +90,8 @@ warning: no verified feed (no feed: none was given with --feed-dir and none is s
 | `dropped` | Set aside because it does not apply. Not printed, but the reason is saved |
 | `warning: no verified feed ... ran match only` | Normal until [step 6](#step-6-optional-add-the-signed-feed). Only the version check ran |
 
-Exit code `0` means nothing surfaced, `1` means something surfaced, `2` means an error.
+Exit code `0` means nothing surfaced, `1` means something surfaced, `2` means nothing was checked (no npm or
+PyPI dependency was read) or an error.
 
 Each finding has an ID: `<advisory>:<ecosystem>:<package>@<version>:<lockfile>`. Ask why it was surfaced.
 The ID below is from the demo project; use one your own scan printed:
@@ -154,7 +155,7 @@ download needs your GitHub login, so the normal `feed-update` command does not w
 | Problem | Fix |
 | :-- | :-- |
 | The scan shows packages you never installed, such as `cross-spawn` | `npm run zdh -- scan .` scans the Zero-Day Hat folder itself. Pass the absolute path of your project |
-| `No supported lockfile found (...)` | Exit code is 0, but nothing was checked. `yarn.lock` and `pnpm-lock.yaml` are not supported. For npm, run `npm install --package-lock-only` in your project |
+| `No supported lockfile found (...)` | Exit code is 2: nothing was checked. `yarn.lock` and `pnpm-lock.yaml` are not supported. For npm, run `npm install --package-lock-only` in your project |
 | `zdh: finding <id> is not in the last scan of this repository` | Run `scan` on the same path first, then copy an ID it printed |
 | `zdh: no saved scan for this repository` | `explain` and `propose-fix` need a scan of that path first |
 
