@@ -70,6 +70,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- `zdh scan` exits 2, not 0, when it checked nothing: no supported lockfile, only `yarn.lock` or `pnpm-lock.yaml`, or only unreadable lockfiles. A message on stderr says so. In CI this no longer passes as clean.
+- A vulnerability that OSV lists under two IDs that alias each other, such as a GHSA and a PYSEC record for a Python package, is reported once per installed copy instead of twice. A warning names each merge, and `explain` and `propose-fix` accept either ID.
+- `propose-fix` proposes one version that clears every advisory surfaced on the same package copy, instead of only its own advisory's first fix. When no single version clears them all, it says which ones stay.
+
 - The MCP contract no longer says the build cannot verify a feed, and this changelog no longer says
   signature checking is missing. Feed verification is in, and was checked against the first signed
   release (T035 defect 1).

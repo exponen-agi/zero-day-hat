@@ -111,7 +111,7 @@ Exit codes, useful in CI:
 | :-- | :-- |
 | `0` | Nothing surfaced |
 | `1` | At least one finding surfaced |
-| `2` | Error (bad arguments, no network and no cache, and so on) |
+| `2` | Nothing was checked (no dependency of npm or PyPI was read), or an error (bad arguments, no network and no cache, and so on) |
 
 ## 4. Dig into one finding
 
@@ -147,7 +147,7 @@ node packages/cli/src/cli.ts propose-fix GHSA-35jh-r3h4-6jhm:npm:lodash@4.17.20:
 ```text
 GHSA-35jh-r3h4-6jhm:npm:lodash@4.17.20:package-lock.json
 kind: dependency_bump
-summary: Bump lodash from 4.17.20 to 4.17.21 in package.json ("4.17.20" to "4.17.21").
+summary: Bump lodash from 4.17.20 to 4.18.0 in package.json ("4.17.20" to "4.18.0"); this also fixes GHSA-29mw-wpgm-hmr9, GHSA-r5fr-rjxr-66jc, GHSA-xxjr-mmjv-4gpg.
 diff:
 --- a/package.json
 +++ b/package.json
@@ -156,20 +156,22 @@ diff:
    "private": true,
    "dependencies": {
 -    "lodash": "4.17.20"
-+    "lodash": "4.17.21"
++    "lodash": "4.18.0"
    }
  }
 test plan:
   - Apply the diff on a new branch, after your approval.
-  - Run npm install in the repository root to update package-lock.json, and check that it now resolves lodash to 4.17.21 or newer.
+  - Run npm install in the repository root to update package-lock.json, and check that it now resolves lodash to 4.18.0 or newer.
   - Run the project's tests.
-  - Run zdh scan again and check that GHSA-35jh-r3h4-6jhm:npm:lodash@4.17.20:package-lock.json is gone and no GHSA-35jh-r3h4-6jhm finding is surfaced for lodash.
+  - Run zdh scan again and check that GHSA-35jh-r3h4-6jhm:npm:lodash@4.17.20:package-lock.json is gone and no GHSA-35jh-r3h4-6jhm, GHSA-29mw-wpgm-hmr9, GHSA-r5fr-rjxr-66jc, GHSA-xxjr-mmjv-4gpg finding is surfaced for lodash.
 mitigations: none
 Nothing was changed. Applying a fix needs your approval (v0.3).
 ```
 
-A proposal fixes one advisory only. Here 4.17.21 fixes this advisory, but `GHSA-r5fr-rjxr-66jc` needs 4.18.0.
-Check every surfaced finding before you pick a version, and scan again after the bump.
+The proposal looks at every advisory surfaced for the same package copy, and picks the lowest version that
+clears all of them. On its own, this advisory is fixed in 4.17.21, but `GHSA-r5fr-rjxr-66jc` needs 4.18.0, so
+the proposal is 4.18.0. When no single version clears all of them, it says which ones stay. Scan again after
+the bump either way.
 
 A diff is produced only for a direct npm dependency whose version sits on one line of `package.json`. In
 other cases you get `kind: none`, a test plan and any known mitigations.
@@ -392,7 +394,7 @@ jobs:
           node-version: 22.22.2
       - run: npm ci
         working-directory: zero-day-hat
-      # Exit code 1 (something surfaced) fails the job. Exit code 2 is an error.
+      # Exit code 1 (something surfaced) fails the job. Exit code 2 (nothing checked, or an error) does too.
       - run: node zero-day-hat/packages/cli/src/cli.ts scan "$GITHUB_WORKSPACE/app"
 ```
 
@@ -408,14 +410,14 @@ folder layout. It has not been run on GitHub Actions.
 | Problem | Cause and fix |
 | :-- | :-- |
 | `zdh: Unknown option '--help'` and exit code 2 | There is no `--help`. The usage text printed after the error is the help |
-| `No supported lockfile found (...). Nothing was checked, so this is not a clean result.` | No lockfile the tool reads is in that folder tree. Exit code is 0, so do not read it as clean. For npm, run `npm install --package-lock-only`. `yarn.lock` and `pnpm-lock.yaml` are not supported |
+| `zdh: nothing was checked: no dependency of a supported ecosystem (npm, PyPI) was read under ...`, exit code 2 | No lockfile the tool reads is in that folder tree, or none could be read. The warnings above it say which. For npm, run `npm install --package-lock-only`. `yarn.lock` and `pnpm-lock.yaml` are not supported |
 | `zdh: OSV advisories for npm package lodash: offline and no cached copy` | `--offline` with an empty cache. Run the scan once online first |
 | `feed-update` says `returned HTTP 404` | The feed repository is private, or `latest` found no full release. Use the `--from-dir` steps in [section 6](#6-add-the-signed-feed) |
 | A scan shows Zero-Day Hat's own packages, such as `cross-spawn` | You scanned the checkout, often with `npm run zdh -- scan .`. Pass the absolute path of your project |
 | `zdh: finding <id> is not in the last scan of this repository` | `explain` and `propose-fix` need a scan of the same path first, and the exact ID that scan printed |
 | `warning: feed 0.0.1-rc1 is ... hours old, older than the configured maximum of 48 hours` | The feed is still used. The warning says no newer release was imported. Change the limit with `--max-feed-age-hours N` |
 | A new advisory does not show up | OSV answers are cached for 24 hours. Delete the `osv` folder inside the cache folder (see [section 5](#5-scan-your-own-project)) and scan again |
-| The same Python vulnerability appears twice | OSV publishes it under a GHSA ID and a PYSEC ID, and both are listed. `explain` shows the aliases |
+| `warning: PYSEC-... and GHSA-... describe the same vulnerability ...: reported once as GHSA-...` | OSV publishes many Python vulnerabilities under a GHSA ID and a PYSEC ID. They are reported once, and the other ID is listed in the aliases. `explain` and `propose-fix` accept either ID |
 
 ## 10. Next steps
 

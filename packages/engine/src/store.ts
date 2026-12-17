@@ -60,6 +60,13 @@ export function loadLastScan(cacheRoot: string, repoPath: string): StoredScan | 
 export function findFinding(result: ScanResult | null, id: string): Finding {
   const finding = result?.findings.find((f) => f.id === id);
   if (finding) return finding;
+  // A finding merged into another one (mergeAliasedFindings) is found by its old ID: that ID is
+  // an alias of the kept finding, on the same installed copy.
+  const merged = result?.findings.find((f) => {
+    const rest = f.id.slice(f.advisory.id.length);
+    return id.endsWith(rest) && (f.advisory.aliases ?? []).includes(id.slice(0, id.length - rest.length));
+  });
+  if (merged) return merged;
   throw new FindingNotFoundError(
     result
       ? `finding ${id} is not in the last scan of this repository; run zdh scan first, then use an ID it printed`

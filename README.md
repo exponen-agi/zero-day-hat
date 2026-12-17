@@ -96,7 +96,8 @@ node packages/cli/src/cli.ts explain '<finding-id>' /absolute/path/to/your/proje
 node packages/cli/src/cli.ts propose-fix '<finding-id>' /absolute/path/to/your/project
 ```
 
-`scan` exits with `0` when nothing is surfaced, `1` when something is, and `2` on error, so it fits into CI.
+`scan` exits with `0` when nothing is surfaced, `1` when something is, and `2` when nothing was checked or on
+error, so it fits into CI.
 Supported today: npm (`package-lock.json`) and Python (`requirements*.txt` with exact pins, `poetry.lock`,
 `uv.lock`, `Pipfile.lock`).
 

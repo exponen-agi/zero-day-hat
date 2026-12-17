@@ -62,6 +62,36 @@ test("scan: exit 0 when nothing is surfaced", () => {
   assert.match(r.stdout, /0 surfaced, 0 watch, 0 dropped/);
 });
 
+test("scan: exit 2 when nothing was checked, because no dependency of a supported ecosystem was read", () => {
+  const folder = (files: Record<string, string>) => {
+    const dir = mkdtempSync(join(tmpdir(), "zdh-cli-repo-"));
+    made.push(dir);
+    for (const [name, text] of Object.entries(files)) writeFileSync(join(dir, name), text);
+    return dir;
+  };
+  const cases = {
+    "no lockfile": folder({ "README.md": "hello\n" }),
+    "only yarn.lock": folder({ "package.json": '{"name":"a"}\n', "yarn.lock": "" }),
+    "only an unreadable lockfile": folder({ "package-lock.json": "not json" }),
+  };
+  for (const [label, dir] of Object.entries(cases)) {
+    for (const json of [false, true]) {
+      const r = run(["scan", dir, "--offline", ...(json ? ["--json"] : [])], seededCache());
+      assert.equal(r.status, 2, `${label}: ${r.stderr}`);
+      assert.match(r.stderr, /nothing was checked: no dependency of a supported ecosystem \(npm, PyPI\) was read/, label);
+      // The normal output is still printed, so the warnings say why.
+      if (json) assert.equal(JSON.parse(r.stdout).summary.surfaced, 0, label);
+      else assert.match(r.stdout, /0 surfaced, 0 watch, 0 dropped/, label);
+    }
+  }
+});
+
+test("scan: a partial scan keeps exit 0 or 1, even when some lockfiles are not covered", () => {
+  // repo-example has a broken Pipfile.lock and a Pipfile without a lockfile next to readable ones.
+  assert.equal(run(["scan", repo, "--offline"], seededCache([])).status, 0);
+  assert.equal(run(["scan", repo, "--offline"], seededCache()).status, 1);
+});
+
 test("scan: exit 2 with a message when OSV data is missing offline, or the path does not exist", () => {
   const empty = mkdtempSync(join(tmpdir(), "zdh-cli-"));
   made.push(empty);
@@ -218,6 +248,18 @@ test("propose-fix: prints the diff and test plan, says nothing was changed, exit
   assert.equal(p.kind, "dependency_bump");
   assert.equal(p.requires_approval, true);
   assert.match(json.stderr, /Nothing was changed\./);
+});
+
+test("propose-fix: with a second surfaced advisory on the same package, one bump that clears both", () => {
+  const cache = seededFixCache();
+  // A second fake advisory on example-package 1.2.3, fixed only in 1.2.6.
+  const second = { id: "EXAMPLE-0003", modified: "2026-11-07T00:00:00Z", affected: [{ package: { ecosystem: "npm", name: "example-package" }, ranges: [{ type: "SEMVER", events: [{ introduced: "0" }, { fixed: "1.2.6" }] }] }] };
+  writeFileSync(join(cache, "osv", "packages", "npm", "example-package.json"), JSON.stringify({ fetched_at: new Date().toISOString(), data: [advisory, second] }));
+  run(["scan", fixRepo, "--offline"], cache);
+  const r = run(["propose-fix", "EXAMPLE-0001:npm:example-package@1.2.3:package-lock.json", fixRepo], cache);
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /^\+    "example-package": "\^1\.2\.6"$/m);
+  assert.match(r.stdout, /this also fixes EXAMPLE-0003/);
 });
 
 test("propose-fix with no known fix: kind none and the mitigations, still exit 0", () => {

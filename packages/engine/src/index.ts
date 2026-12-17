@@ -9,7 +9,7 @@ export { checkUsage, readRepo } from "./stages/usage.ts";
 export { checkExposure } from "./stages/exposure.ts";
 export { findOverlay, indexOverlays } from "./overlay.ts";
 export { decideDisposition, isReviewed } from "./disposition.ts";
-export { makeFinding } from "./findings.ts";
+export { makeFinding, mergeAliasedFindings } from "./findings.ts";
 export { scan } from "./scan.ts";
 export type { ScanOptions, ScanResult } from "./scan.ts";
 export { loadFeed } from "./feed/load.ts";
@@ -24,7 +24,7 @@ export { compareVersions, normalizeName, supportsEcosystem } from "./versions.ts
 export type { Dependency, ExposureContext, Finding, OsvRecord, Overlay, Stage, Subject } from "./types.ts";
 export { cachedAdvisory, explainFinding, joinedOverlay, unreviewedWarning } from "./explain.ts";
 export type { ExplainContext, Explanation, OverlayProvenance } from "./explain.ts";
-export { proposeFix } from "./fix/propose.ts";
+export { proposeFix, relatedFindings } from "./fix/propose.ts";
 export type { FixProposal, ProposeFixOptions } from "./fix/propose.ts";
 export { FindingNotFoundError, findFinding, loadLastScan, saveLastScan, scanFile } from "./store.ts";
 export type { StoredScan } from "./store.ts";

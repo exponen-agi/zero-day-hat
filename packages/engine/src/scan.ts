@@ -1,7 +1,7 @@
 import { isReviewed } from "./disposition.ts";
 import type { FeedStatus } from "./feed/load.ts";
 import { buildFingerprint, type Fingerprint } from "./fingerprint/index.ts";
-import { makeFinding, type OverlayStages } from "./findings.ts";
+import { makeFinding, mergeAliasedFindings, type OverlayStages } from "./findings.ts";
 import type { OsvClient } from "./osv/client.ts";
 import { findOverlay, indexOverlays } from "./overlay.ts";
 import { checkExposure } from "./stages/exposure.ts";
@@ -126,7 +126,9 @@ export async function scan(options: ScanOptions): Promise<ScanResult> {
     }
   }
 
-  const all = [...findings.values()];
+  const merged = mergeAliasedFindings([...findings.values()]);
+  warnings.push(...merged.warnings);
+  const all = merged.findings;
   const count = (d: Finding["disposition"]) => all.filter((f) => f.disposition === d).length;
   return {
     feed: useFeed ? { version: feed.version!, signature_verified: true, age_hours: feed.age_hours } : null,

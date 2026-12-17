@@ -125,6 +125,8 @@ Each finding records `pass`, `drop`, `unknown` or `skipped` with a reason for ma
 
 The full rule set is in [data-model.md](../specs/001-mvp-filter-engine/data-model.md#stage-flow-and-disposition). The finding schema is [finding.schema.json](../schemas/finding.schema.json).
 
+One vulnerability can reach the scan twice, because OSV lists many Python vulnerabilities under a GHSA ID and a PYSEC ID that alias each other. Findings on the same installed copy with the same disposition, whose IDs and aliases overlap, are reported once ([findings.ts](../packages/engine/src/findings.ts)). The kept one is the one whose overlay was used, then the GHSA ID, then the smallest ID. It lists the other IDs as aliases, and a warning names each merge. Two records that disagree on the disposition are both kept.
+
 ## 8. The dropped log
 
 There is no separate log file. Every scan saves its full result, dropped findings included with stage and reason, to `scans/<sha256 of the repo path>.json` in the cache ([store.ts](../packages/engine/src/store.ts#L32)). `zdh scan --json` and the MCP `scan` tool return dropped findings by default, and `explain` works on them. The cache location is in [Technical design](architecture.md#what-is-written-to-disk).

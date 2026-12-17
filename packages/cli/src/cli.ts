@@ -16,6 +16,7 @@ import {
   loadLastScan,
   parseOverlays,
   proposeFix,
+  relatedFindings,
   saveLastScan,
   scan,
   unreviewedWarning,
@@ -36,8 +37,9 @@ const USAGE = `Usage:
 explain and propose-fix read the last scan of [path], saved by zdh scan. propose-fix changes nothing.
 feed-update is the only command that downloads the feed (a GitHub release, default latest);
 --from-dir takes the release files from a directory instead. A feed is used only once verified.
-Exit codes: scan 0 nothing surfaced, 1 surfaced findings; the others 0 on success; 2 error,
-and feed-update 2 when the release was refused.
+Exit codes: scan 0 nothing surfaced, 1 surfaced findings, 2 nothing was checked (no dependency of
+a supported ecosystem was read); the others 0 on success; 2 error, and feed-update 2 when the
+release was refused.
 Cache: $ZDH_CACHE_DIR, else the OS cache directory plus zero-day-hat.
 Feed signer policy: $ZDH_FEED_IDENTITY (anchored regular expression), $ZDH_FEED_ISSUER and, for a
 private Sigstore, $ZDH_FEED_TRUSTED_ROOT. The defaults are the feed repository's release workflow.`;
@@ -123,7 +125,8 @@ async function main(argv: string[]): Promise<number> {
     if (!id) throw new UsageError(`${command} needs a finding ID`);
     const repoPath = resolve(path ?? ".");
     // FindingNotFoundError when there is no saved scan or no such ID; it says to run zdh scan first.
-    const finding = findFinding(loadLastScan(root, repoPath)?.result ?? null, id);
+    const saved = loadLastScan(root, repoPath)?.result ?? null;
+    const finding = findFinding(saved, id);
     const loaded = await feed(root, feedDir, maxAgeHours);
     // Read offline from the cache that zdh scan filled: neither command calls the network.
     const osvCacheDir = join(root, "osv");
@@ -134,7 +137,8 @@ async function main(argv: string[]): Promise<number> {
       return 0;
     }
     const record = (await cachedAdvisory(osvCacheDir, finding))?.record ?? null;
-    const proposal = proposeFix(finding, repoPath, record, { overlay: joinedOverlay(finding, loaded.overlays, loaded.status.version) });
+    const related = await relatedFindings(saved!.findings, finding, osvCacheDir);
+    const proposal = proposeFix(finding, repoPath, record, { overlay: joinedOverlay(finding, loaded.overlays, loaded.status.version), related });
     if (values.json) {
       console.log(JSON.stringify(proposal, null, 2));
       console.error(DRY_RUN);
@@ -144,7 +148,10 @@ async function main(argv: string[]): Promise<number> {
   if (command !== "scan") throw new UsageError(command ? `unknown command ${command}` : "no command");
 
   const loaded = await feed(root, feedDir, maxAgeHours);
-  const osv = createOsvClient({ cacheDir: join(root, "osv"), offline: values.offline });
+  const client = createOsvClient({ cacheDir: join(root, "osv"), offline: values.offline });
+  // Counts the packages looked up. None means nothing was checked, which is not a clean result.
+  let checked = 0;
+  const osv = { queryPackage: (...a: Parameters<typeof client.queryPackage>) => (checked++, client.queryPackage(...a)) };
   const repoPath = resolve(path ?? ".");
   const result = await scan({ path: repoPath, osv, feed: loaded.status, overlays: loaded.overlays });
   result.warnings.push(...loaded.warnings);
@@ -163,6 +170,10 @@ async function main(argv: string[]): Promise<number> {
       console.log(`SURFACED ${f.advisory.id} ${ecosystem} ${name}@${version}${location ? ` (${location})` : ""}: ${f.reason}`);
     }
     for (const w of result.warnings) console.log(`warning: ${w}`);
+  }
+  if (checked === 0) {
+    console.error(`zdh: nothing was checked: no dependency of a supported ecosystem (npm, PyPI) was read under ${repoPath}. This is not a clean result.`);
+    return 2;
   }
   return result.summary.surfaced > 0 ? 1 : 0;
 }

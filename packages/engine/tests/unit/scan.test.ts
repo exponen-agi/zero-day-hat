@@ -203,3 +203,16 @@ test("usage does not drop a sole direct npm dependency in a repository with no J
   assert.equal(f.disposition, "surfaced");
   assert.equal(r.summary.dropped, 0);
 });
+
+test("OSV records that describe one vulnerability under two IDs give one finding per installed copy, and a warning", async () => {
+  // Shapes as OSV returns them for PyPI: a GHSA record and its PYSEC twin, with the version range on both.
+  const range = [{ type: "ECOSYSTEM", events: [{ introduced: "0" }, { fixed: "2.20.0" }] }];
+  const affected = [{ package: { ecosystem: "PyPI", name: "requests" }, ranges: range }];
+  const ghsa = { id: "GHSA-x84v-xcm2-53pg", aliases: ["CVE-2018-18074", "PYSEC-2018-28"], modified: "2026-01-01T00:00:00Z", affected } as unknown as OsvRecord;
+  const pysec = { id: "PYSEC-2018-28", aliases: ["CVE-2018-18074", "GHSA-x84v-xcm2-53pg"], modified: "2026-01-01T00:00:00Z", affected } as unknown as OsvRecord;
+  const osv = { queryPackage: async () => ({ vulns: [pysec, ghsa], fetched_at: now.toISOString(), stale: false }) };
+  const r = await scan({ fingerprint: fingerprintOf([dep("PyPI", "requests", "2.19.0")]), osv, now });
+  assert.deepEqual(r.findings.map((f) => f.advisory.id), ["GHSA-x84v-xcm2-53pg"]);
+  assert.deepEqual(r.summary, { surfaced: 1, watch: 0, dropped: 0 });
+  assert.ok(r.warnings.some((w) => /PYSEC-2018-28 and GHSA-x84v-xcm2-53pg describe the same vulnerability/.test(w)), r.warnings.join("\n"));
+});
