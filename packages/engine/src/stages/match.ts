@@ -50,6 +50,7 @@ export function matchAdvisory(subject: Pick<Subject, "ecosystem" | "name" | "ver
   let uncomparable = false;
   let listed = false;
   const outside: string[] = [];
+  const unparsedListed: string[] = [];
   for (const entry of entries) {
     for (const v of entry.versions ?? []) {
       listed = true;
@@ -57,7 +58,7 @@ export function matchAdvisory(subject: Pick<Subject, "ecosystem" | "name" | "ver
       // PEP 440 "1.0" matches "1.0.0".
       const c = v === version ? 0 : compareVersions(ecosystem, version, v);
       if (c === 0) return { status: "pass", reason: `${version} is listed as an affected version in ${advisory.id}` };
-      if (c === null) uncomparable = true;
+      if (c === null) unparsedListed.push(v);
     }
     for (const range of entry.ranges ?? []) {
       if (range.type === "GIT") continue; // commit ranges say nothing about a package version
@@ -69,6 +70,11 @@ export function matchAdvisory(subject: Pick<Subject, "ecosystem" | "name" | "ver
       else outside.push(describe(range.events));
     }
   }
+  // A listed version that cannot be compared (OSV lists often mix in git tags such as "v0.1.1d")
+  // is ignored only when every range compared and at least one puts the version outside it: the
+  // installed version is then orderable, so it cannot equal that string. Otherwise it is unknown.
+  const ignoredListed = unparsedListed.length > 0 && !uncomparable && outside.length > 0;
+  if (unparsedListed.length > 0 && !ignoredListed) uncomparable = true;
   if (uncomparable) {
     return {
       status: "unknown",
@@ -79,5 +85,6 @@ export function matchAdvisory(subject: Pick<Subject, "ecosystem" | "name" | "ver
     ...(outside.length ? [`is outside every affected range of ${advisory.id} (${outside.join("; ")})`] : []),
     ...(listed ? [`is not in the listed affected versions of ${advisory.id}`] : []),
   ];
-  return { status: "drop", reason: `${version} ${why.length ? why.join(" and ") : `matches no affected range of ${advisory.id}`}` };
+  const ignored = ignoredListed ? `; ignored listed versions that are not valid ${ecosystem} versions: ${unparsedListed.join(", ")}` : "";
+  return { status: "drop", reason: `${version} ${why.length ? why.join(" and ") : `matches no affected range of ${advisory.id}`}${ignored}` };
 }

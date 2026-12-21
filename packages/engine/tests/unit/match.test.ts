@@ -87,3 +87,31 @@ test("a withdrawn advisory is dropped at match with the date", () => {
   assert.equal(r.status, "drop");
   assert.match(r.reason, /withdrawn upstream on 2026-11-01T00:00:00Z/);
 });
+
+// Shape of PYSEC-2023-23 (markdown-it-py): an ECOSYSTEM range plus a listed-versions list that
+// also holds git tags, one of which ("v0.1.1d") is not a valid PEP 440 version.
+const rangedWithJunk = (versions: string[]): OsvRecord => ({
+  id: "EXAMPLE-0003",
+  affected: [{
+    package: { ecosystem: "PyPI", name: "example-py-package" },
+    ranges: [{ type: "ECOSYSTEM", events: [{ introduced: "0" }, { fixed: "2.2.0" }] }],
+    versions,
+  }],
+});
+
+test("an unparsable listed version does not block a drop when a range decides", () => {
+  const r = matchAdvisory({ ecosystem: "PyPI", name: "example-py-package", version: "3.0.0" }, rangedWithJunk(["2.1.0", "v0.1.1d"]));
+  assert.equal(r.status, "drop", r.reason);
+  assert.match(r.reason, /outside every affected range/);
+  assert.match(r.reason, /v0\.1\.1d/, "the ignored listed version is named in the reason");
+});
+
+test("an unparsable listed version does not hide a version inside the range", () => {
+  const r = matchAdvisory({ ecosystem: "PyPI", name: "example-py-package", version: "2.0.0" }, rangedWithJunk(["2.1.0", "v0.1.1d"]));
+  assert.equal(r.status, "pass", r.reason);
+});
+
+test("an unparsable listed version with no range to decide stays unknown", () => {
+  const r = matchAdvisory({ ecosystem: "PyPI", name: "example-py-package", version: "3.0.0" }, listed("PyPI", "example-py-package", ["2.1.0", "v0.1.1d"]));
+  assert.equal(r.status, "unknown", r.reason);
+});
