@@ -74,6 +74,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- A listed affected version that is not a valid version in its ecosystem, such as the git tag `v0.1.1d` in
+  OSV's markdown-it-py records, no longer turns the match into `unknown` when a version range already puts
+  the installed version outside it. The drop reason names the ignored strings. With no range, or a range
+  that cannot be compared, the result stays `unknown`. On immich this removes two false positives.
 - `zdh scan` exits 2, not 0, when it checked nothing: no supported lockfile, only `yarn.lock` or `pnpm-lock.yaml`, or only unreadable lockfiles. A message on stderr says so. In CI this no longer passes as clean.
 - A vulnerability that OSV lists under two IDs that alias each other, such as a GHSA and a PYSEC record for a Python package, is reported once per installed copy instead of twice. A warning names each merge, and `explain` and `propose-fix` accept either ID.
 - `propose-fix` proposes one version that clears every advisory surfaced on the same package copy, instead of only its own advisory's first fix. When no single version clears them all, it says which ones stay.
