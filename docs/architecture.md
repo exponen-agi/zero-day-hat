@@ -13,7 +13,7 @@ Zero-Day Hat is a local engine with two front ends: the `zdh` command line and t
 | Engine | **Works today** | [packages/engine/src](../packages/engine/src): fingerprint, OSV client, three stages, disposition, feed verification. TypeScript run directly by Node 22.22.2 or newer, no build step |
 | CLI `zdh` | **Works today** | [cli.ts](../packages/cli/src/cli.ts): `scan`, `feed-status`, `feed-update`, `explain`, `propose-fix`. Not on npm: run from a clone |
 | MCP server `zdh-mcp` | **Works today** | [create-server.ts](../packages/mcp-server/src/create-server.ts): `scan`, `explain_finding`, `propose_fix`, `feed_status` over stdio. No offline option and no feed download tool |
-| Feed verifier | **Works today** | [feed/load.ts](../packages/engine/src/feed/load.ts), [feed/verify.ts](../packages/engine/src/feed/verify.ts). The feed release `v0.0.1-rc1` verifies with `signature_verified: true` |
+| Feed verifier | **Works today** | [feed/load.ts](../packages/engine/src/feed/load.ts), [feed/verify.ts](../packages/engine/src/feed/verify.ts). The feed release `v0.0.1-rc3` verifies with `signature_verified: true` |
 | `explain` | **Works today** | [explain.ts](../packages/engine/src/explain.ts). Reads the saved scan and the local caches only |
 | `propose-fix` (dry run) | **Works today** | [fix/propose.ts](../packages/engine/src/fix/propose.ts). Picks the lowest version that clears every advisory surfaced on the same package copy. A real diff only for a direct npm dependency declared with a plain version on one line of `package.json`. Otherwise `kind: none` with a test plan and mitigations |
 | LLM triage | **Partial** | [llm/](../packages/engine/src/llm) is a library with a fake, deterministic provider for tests. Off by default. Not called by the CLI or the MCP server |
@@ -21,7 +21,7 @@ Zero-Day Hat is a local engine with two front ends: the `zdh` command line and t
 | Runtime collector | **Planned (v0.2)** | No code |
 | Apply fix, branch and pull request | **Planned (v0.3)** | No code. Nothing in the repository writes to a repository you scan |
 | Managed (hosted) edition | **Planned (v0.4)** | No code. See [Deployment](deployment.md) |
-| Feed pipeline (scheduled drafting of overlays) | **Planned** | No `pipeline/` directory. The 8 overlays in the feed were drafted in an agent session and are not yet reviewed |
+| Feed pipeline (scheduled drafting of overlays) | **Planned** | No `pipeline/` directory. The 12 overlays in the feed were drafted by an LLM in agent sessions and reviewed by a maintainer |
 | Learning loop | **Planned (v0.5)** | No code |
 
 Milestones are in [../ROADMAP.md](../ROADMAP.md). How to call the MCP tools is in the [README](../README.md#use-it-from-your-ai-agent).
@@ -155,7 +155,7 @@ After that:
 
 - **No call graph.** Usage is a text search for imports and symbol names. A package that is imported but used only through another path gives `unknown`, not a drop.
 - **Usage can drop only a direct npm dependency** that no other installed package requires and that nothing in the repository imports or names. Usage never drops a PyPI package, because the Python lockfiles do not say which packages are direct.
-- **No relevance drop happens yet.** All 8 overlays in the feed are LLM drafts with no reviewer, so the review gate turns every usage drop into `unknown`. Today every drop comes from stage 1.
+- **Few overlays can drop a finding.** All 12 overlays in the feed are reviewed, but only those that name functions, classes or modules for an npm package can drop at usage: today systeminformation and mongo-express. Overlays with only config or endpoint symbols give `unknown`, and overlays with no symbols skip the usage step. Most drops still come from stage 1.
 - **Exposure never drops**, and the CLI has no way to say that a system is internet-facing. Only a fingerprint passed to the MCP `scan` tool can set it.
 - **npm means `package-lock.json` only.** `yarn.lock` and `pnpm-lock.yaml` are reported as unsupported. `requirements*.txt` lines without an exact `==` pin are skipped with a warning.
 - **The MCP server has no offline mode** and cannot download a feed. Use the CLI for both. Both share one cache.

@@ -2,7 +2,7 @@
 
 Where each part of Zero-Day Hat runs, in the self-hosted shape that works today and the managed shape that is planned.
 
-**Status.** Self-hosted from source **works today**: clone the repository, run `npm ci`, then run the CLI or the MCP server on your machine. Nothing is published on npm. The managed edition is **Planned (v0.4)**. Both GitHub repositories are private for now, so an anonymous `zdh feed-update` gets HTTP 404. Someone with access can download the three release files and you load them with `zdh feed-update --from-dir <dir>`.
+**Status.** Self-hosted from source **works today**: clone the repository, run `npm ci`, then run the CLI or the MCP server on your machine. Nothing is published on npm. The managed edition is **Planned (v0.4)**. Both GitHub repositories are public. Every feed release so far is a pre-release, so plain `zdh feed-update` gets HTTP 404; use `zdh feed-update --tag v0.0.1-rc3`, or load the three release files with `zdh feed-update --from-dir <dir>`.
 
 ## Who owns which repository
 
@@ -16,7 +16,7 @@ Where each part of Zero-Day Hat runs, in the self-hosted shape that works today 
 
 Identical in both modes.
 
-Today: overlays are added to the feed repository by pull request. A maintainer pushes a `v*` tag by hand. The feed's `release.yml` workflow checks evidence links, runs the tests, builds the bundle, signs `manifest.json` with cosign keyless, and publishes a GitHub release. The first release, `v0.0.1-rc1`, is a pre-release.
+Today: overlays are added to the feed repository by pull request. A maintainer pushes a `v*` tag by hand. The feed's `release.yml` workflow checks evidence links, runs the tests, builds the bundle, signs `manifest.json` with cosign keyless, and publishes a GitHub release. Three pre-releases exist: `v0.0.1-rc1` (2026-12-10, 8 unreviewed drafts), `v0.0.1-rc2` (2026-12-21, the same 8 reviewed) and `v0.0.1-rc3` (2026-12-22, 12 reviewed). There is no full release yet.
 
 Planned: a scheduled pipeline that ingests public sources, drafts overlays and opens pull requests. The diagram below shows that planned shape. In the Mermaid version, planned parts are dashed.
 

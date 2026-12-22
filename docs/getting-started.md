@@ -21,7 +21,6 @@ marks a cut). Your paths will differ. Advisory counts change as OSV adds advisor
 | Node.js 22.22.2 or newer | `node --version` | The code runs directly in Node, with no build step |
 | git | `git --version` | You install from a clone |
 | Network access to `api.osv.dev` | | Advisories come from [OSV](https://osv.dev). After a first scan you can use `--offline` |
-| Read access to the GitHub repositories | | Both repositories are private for now. You need to be added to read them |
 
 The packages are not on npm yet. You run everything from a clone of the repository.
 
@@ -33,7 +32,7 @@ cd zero-day-hat
 npm ci
 ```
 
-Optional: `npm test` checks the install. On a fresh clone it reports `# tests 281`, `# pass 280`, `# fail 0`,
+Optional: `npm test` checks the install. On a fresh clone it reports `# tests 311`, `# pass 310`, `# fail 0`,
 `# skipped 1`. The skipped test needs a clone of the feed repository next to this one; it is safe to ignore.
 
 Run all the `node packages/...` commands below from the `zero-day-hat` folder.
@@ -218,43 +217,44 @@ The feed is a small, signed set of overlays: notes keyed by advisory ID that say
 whether the bug is exploited in the wild, and the evidence for each claim. With it installed, the usage step
 runs for those advisories and `explain` shows the evidence.
 
-The normal command downloads the latest release and verifies it before use:
+Every feed release so far is a pre-release, and plain `feed-update` asks for the latest full release, so it
+finds none:
 
 ```bash
 node packages/cli/src/cli.ts feed-update
 ```
 
-While the feed repository is private, this fails, because the download is anonymous:
-
 ```text
 zdh: manifest.json from https://github.com/exponen-agi/zero-day-hat-feed/releases/latest/download/manifest.json returned HTTP 404
 ```
 
-`latest` also skips pre-releases, and the only release today is the pre-release `v0.0.1-rc1`. Until the repository
-is public, download its three files with your own GitHub login, then import them. With the
-[GitHub CLI](https://cli.github.com):
+Name the release instead. The newest is `v0.0.1-rc3`. The command downloads it and verifies it before use:
+
+```bash
+node packages/cli/src/cli.ts feed-update --tag v0.0.1-rc3
+```
+
+```text
+feed: 0.0.1-rc3
+signature verified: yes
+age: 0.2 hours
+```
+
+If the machine cannot reach github.com, download the release's three files somewhere else and import the
+folder with `feed-update --from-dir <dir>`. With the [GitHub CLI](https://cli.github.com):
 
 ```bash
 mkdir -p /tmp/zdh-feed && cd /tmp/zdh-feed
-gh api repos/exponen-agi/zero-day-hat-feed/releases/tags/v0.0.1-rc1 --jq '.assets[] | "\(.id) \(.name)"' |
+gh api repos/exponen-agi/zero-day-hat-feed/releases/tags/v0.0.1-rc3 --jq '.assets[] | "\(.id) \(.name)"' |
   while read -r id name; do
     gh api -H "Accept: application/octet-stream" "repos/exponen-agi/zero-day-hat-feed/releases/assets/$id" > "$name"
   done
 cd -
-```
-
-`gh release download v0.0.1-rc1 --repo exponen-agi/zero-day-hat-feed --dir /tmp/zdh-feed` does the same in
-one line. It could not be run where this guide was written, so the REST form above is the tested one.
-
-```bash
 node packages/cli/src/cli.ts feed-update --from-dir /tmp/zdh-feed
 ```
 
-```text
-feed: 0.0.1-rc1
-signature verified: yes
-age: 0.4 hours
-```
+`gh release download v0.0.1-rc3 --repo exponen-agi/zero-day-hat-feed --dir /tmp/zdh-feed` does the same in
+one line. It could not be run where this guide was written, so the REST form above is the tested one.
 
 The signature is checked offline against a pinned Sigstore trust root, and the signer must be the feed
 repository's release workflow. A feed that fails any check is not used, and a failed update keeps the last
@@ -262,7 +262,8 @@ good feed. To check a release by hand, see
 [Verify a release](https://github.com/exponen-agi/zero-day-hat-feed#verify-a-release) in the feed README.
 
 Check what is installed at any time with `node packages/cli/src/cli.ts feed-status`. It prints the same three
-lines; add `--json` for the signer, tiers and engine compatibility.
+lines; add `--json` for the signer, tiers and engine compatibility. For `v0.0.1-rc3` the tiers are 12 hot, 0
+warm, 0 cold.
 
 ### See the usage step work
 
@@ -302,16 +303,33 @@ has no way to say a service is internet-facing yet, and unknown never drops. The
 overlay, so only step 1 ran for them.
 
 Now change `src/index.js` so it never imports systeminformation (for example `console.log("hello");`) and scan
-again. The usage step would drop the finding, but you see this instead:
+again:
 
 ```text
-SURFACED GHSA-2m8v-572m-ff2v npm systeminformation@5.3.0 (package-lock.json): surfaced because unknown never drops; usage: overlay GHSA-2m8v-572m-ff2v is unreviewed, so its drop is not honoured (systeminformation is a direct dependency that no other installed package requires, and none of the 3 files in the repository imports systeminformation, names it, or references inetLatency, inetChecksite, services, processLoad (overlay GHSA-2m8v-572m-ff2v)); ...
+zdh scan /home/you/zdh-demo-si: 11 surfaced, 0 watch, 6 dropped (17 findings)
 ```
 
-Every overlay in the feed today was drafted by an LLM and has not been reviewed by a person yet. A drop based on
-an unreviewed overlay is turned into `unknown`, so the finding stays surfaced. Once a maintainer reviews the
-overlay, the same scan drops it, with that reason in the saved result. The exact rules are in the
-[filtering pipeline](filtering-pipeline.md).
+`GHSA-2m8v-572m-ff2v` is no longer in the surfaced list. The text output lists only surfaced findings; the
+dropped one is in the saved result (`scan --json` shows it) and `explain` shows why:
+
+```bash
+node packages/cli/src/cli.ts explain "GHSA-2m8v-572m-ff2v:npm:systeminformation@5.3.0:package-lock.json" "$HOME/zdh-demo-si"
+```
+
+```text
+GHSA-2m8v-572m-ff2v npm systeminformation@5.3.0 (package-lock.json): dropped
+reason: dropped at usage: systeminformation is a direct dependency that no other installed package requires, and none of the 3 files in the repository imports systeminformation, names it, or references inetLatency, inetChecksite, services, processLoad, getDynamicData, getAllData (overlay GHSA-2m8v-572m-ff2v)
+...
+overlay review: reviewed by cloudbloqavi on 2026-12-17, drafted by llm
+exploit status: exploited_in_wild (overlay GHSA-2m8v-572m-ff2v, feed 0.0.1-rc3)
+...
+```
+
+The drop is honoured because a maintainer reviewed this overlay. Every overlay in the feed is drafted by an
+LLM, and the review gate still applies: a drop based on an overlay that no person has reviewed is turned into
+`unknown`, so the finding stays surfaced. This kind of drop is narrow. It needs a direct npm dependency that
+no other installed package requires, and an overlay that names functions, classes or modules. Python
+packages never drop at this step. The exact rules are in the [filtering pipeline](filtering-pipeline.md).
 
 ## 7. Use it from your AI agent (MCP)
 
@@ -387,8 +405,6 @@ jobs:
         with:
           repository: exponen-agi/zero-day-hat
           path: zero-day-hat
-          # Needed while the repository is private: a token that can read it.
-          token: ${{ secrets.ZDH_READ_TOKEN }}
       - uses: actions/setup-node@v7
         with:
           node-version: 22.22.2
@@ -401,8 +417,7 @@ jobs:
 Check out your project into its own folder (`app` here) and scan only that folder. If you scan the whole
 workspace, the scan also reads Zero-Day Hat's own `package-lock.json` and reports its findings as yours.
 
-`ZDH_READ_TOKEN` is a secret you create: a token with read access to `exponen-agi/zero-day-hat`. It is needed
-only while the repository is private. The YAML above parses, and its scan step was run locally with the same
+The YAML above parses, and its scan step was run locally with the same
 folder layout. It has not been run on GitHub Actions.
 
 ## 9. Troubleshooting
@@ -412,10 +427,10 @@ folder layout. It has not been run on GitHub Actions.
 | `zdh: Unknown option '--help'` and exit code 2 | There is no `--help`. The usage text printed after the error is the help |
 | `zdh: nothing was checked: no dependency of a supported ecosystem (npm, PyPI) was read under ...`, exit code 2 | No lockfile the tool reads is in that folder tree, or none could be read. The warnings above it say which. For npm, run `npm install --package-lock-only`. `yarn.lock` and `pnpm-lock.yaml` are not supported |
 | `zdh: OSV advisories for npm package lodash: offline and no cached copy` | `--offline` with an empty cache. Run the scan once online first |
-| `feed-update` says `returned HTTP 404` | The feed repository is private, or `latest` found no full release. Use the `--from-dir` steps in [section 6](#6-add-the-signed-feed) |
+| `feed-update` says `returned HTTP 404` | `latest` found no full release: every release so far is a pre-release. Use `--tag v0.0.1-rc3`, or the `--from-dir` steps in [section 6](#6-add-the-signed-feed) |
 | A scan shows Zero-Day Hat's own packages, such as `cross-spawn` | You scanned the checkout, often with `npm run zdh -- scan .`. Pass the absolute path of your project |
 | `zdh: finding <id> is not in the last scan of this repository` | `explain` and `propose-fix` need a scan of the same path first, and the exact ID that scan printed |
-| `warning: feed 0.0.1-rc1 is ... hours old, older than the configured maximum of 48 hours` | The feed is still used. The warning says no newer release was imported. Change the limit with `--max-feed-age-hours N` |
+| `warning: feed 0.0.1-rc3 is ... hours old, older than the configured maximum of 48 hours` | The feed is still used. The warning says no newer release was imported. Change the limit with `--max-feed-age-hours N` |
 | A new advisory does not show up | OSV answers are cached for 24 hours. Delete the `osv` folder inside the cache folder (see [section 5](#5-scan-your-own-project)) and scan again |
 | `warning: PYSEC-... and GHSA-... describe the same vulnerability ...: reported once as GHSA-...` | OSV publishes many Python vulnerabilities under a GHSA ID and a PYSEC ID. They are reported once, and the other ID is listed in the aliases. `explain` and `propose-fix` accept either ID |
 

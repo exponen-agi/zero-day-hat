@@ -9,8 +9,8 @@ not built yet. Milestones are in [`ROADMAP.md`](../ROADMAP.md).
 | :-- | :-- | :-- |
 | Advisory | A public notice that a version range of a package has a security bug. Zero-Day Hat reads advisories from OSV and does not copy them | `GHSA-29mw-wpgm-hmr9` for lodash 4.17.20 |
 | Agent skill | A Markdown file you install in your coding agent that teaches it how and when to call Zero-Day Hat | [`skills/zero-day-hat/SKILL.md`](../skills/zero-day-hat/SKILL.md) |
-| Bundle | The packed feed: a `tar.gz` of the overlays. CI builds it and attaches it to a release with `manifest.json` and the signature file. Never committed | Assets of feed release `v0.0.1-rc1` |
-| CISA KEV | The US CISA "Known Exploited Vulnerabilities" catalog. A list of bugs that attackers are known to use | All 8 overlays in the feed today are KEV entries |
+| Bundle | The packed feed: a `tar.gz` of the overlays. CI builds it and attaches it to a release with `manifest.json` and the signature file. Never committed | Assets of feed release `v0.0.1-rc3` |
+| CISA KEV | The US CISA "Known Exploited Vulnerabilities" catalog. A list of bugs that attackers are known to use | 8 of the 12 overlays in the feed today are KEV entries |
 | Collector | **Planned (v0.2).** A read-only program that records what is deployed and loaded at runtime | [`ROADMAP.md`](../ROADMAP.md) |
 | Constitution | The project's fixed principles. Specs and code must follow them | [`.specify/memory/constitution.md`](../.specify/memory/constitution.md) |
 | CVE | A public ID for one vulnerability. One bug often has both a CVE and a GHSA ID | `CVE-2021-23337` is an alias of `GHSA-35jh-r3h4-6jhm` in OSV |
@@ -37,7 +37,7 @@ not built yet. Milestones are in [`ROADMAP.md`](../ROADMAP.md).
 | Pass, drop, unknown, skipped | The result of one stage. `pass`: the finding may matter. `drop`: it cannot matter, with a reason. `unknown`: cannot tell, so it is kept. `skipped`: the stage did not run, usually because there is no overlay | `stages` in a finding |
 | Pilot | A planned test on 5 to 10 real small-company repositories, where people label each finding. The tooling exists (`packages/bench/src/pilot.ts`); no pilot has been measured yet | [`evals/pilot/README.md`](../evals/pilot/README.md) |
 | Replay benchmark | A dataset of past advisories with a vulnerable and a safe version each. It checks stage 1 only: it does not measure noise reduction | `npm run replay`, `evals/cve-replay.json` |
-| Reviewed overlay | An overlay with a non-empty `reviewed_by` and a `reviewed_on` date. Only a reviewed overlay can cause a drop; a drop from an unreviewed one becomes `unknown` | None of the 8 feed overlays is reviewed yet |
+| Reviewed overlay | An overlay with a non-empty `reviewed_by` and a `reviewed_on` date. Only a reviewed overlay can cause a drop; a drop from an unreviewed one becomes `unknown` | All 12 feed overlays are reviewed |
 | Rollback protection | The engine refuses a feed older than the one it already has, so an attacker cannot serve an old release | `packages/engine/src/feed/load.ts` |
 | Rule pack | **Planned.** Reviewed relevance rules shipped in the feed. The folder exists and is empty; the engine does not read it | `rules/` in the feed repo |
 | Self-hosted | Running Zero-Day Hat on your own machine or network. This is the only way it runs today | [Deployment](deployment.md) |

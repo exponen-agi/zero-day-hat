@@ -27,15 +27,18 @@ Built, and covered by `npm test`:
 - The agent skill in [`skills/zero-day-hat/`](skills/zero-day-hat/SKILL.md) that sets up a
   scheduled scan.
 - Feed verification: Sigstore signature checked offline, file hashes, rollback refused. The
-  engine verified the feed's signed pre-release `v0.0.1-rc1`.
+  engine verifies the feed's signed pre-releases, the newest being `v0.0.1-rc3`.
+- Reviewed overlays: all 12 overlays in the feed are reviewed by a maintainer, so their usage
+  drops are honoured. The first usage drop on a signed release is shown in the
+  [README](README.md#see-it-work).
 - Replay benchmark: `npm run replay` runs 52 cases, 44 evaluated (8 Maven not supported),
   22/22 vulnerable surfaced and 22/22 controls dropped. It measures stage 1 only.
 
 Left before v0.1 is done:
 
 - Publish the replay result in a release or doc, with what it does and does not measure.
-- Make the feed public. Both repositories are private, so an anonymous feed download fails.
-- Review overlays. All 8 are drafted by an LLM and unreviewed, so none of them can cause a drop.
+- Publish a full feed release. Both repositories are public, but every feed release is a
+  pre-release, so `zdh feed-update` needs `--tag`.
 - Run the pilot on real repositories and measure the drop rate with people's labels
   (tooling: `packages/bench/src/pilot.ts`).
 

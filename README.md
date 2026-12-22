@@ -20,7 +20,7 @@ Every finding it sets aside is kept with the reason, so you can check its work.
 
 <img src="docs/diagrams/hero-funnel.svg" alt="Your lockfiles go into a local engine. It checks each advisory in three steps: is this version affected, does your code use the vulnerable part, can an attacker reach it. Matches come out as findings you can explain and fix. Everything set aside is logged with a reason. Source code never leaves your machine." width="100%">
 
-> **Status: pre-alpha.** The engine, CLI and MCP server work today and run from source (281 tests pass).
+> **Status: pre-alpha.** The engine, CLI and MCP server work today and run from source (311 tests pass).
 > Nothing is packaged on npm yet. Some parts are still planned. The [status table](#what-works-today)
 > says exactly which.
 
@@ -67,20 +67,26 @@ SURFACED GHSA-2m8v-572m-ff2v npm systeminformation@5.3.0
   match: 5.3.0 is inside the affected range (introduced 0, fixed 5.3.1)
   usage: systeminformation is imported in src/index.js and inetLatency is referenced at src/index.js:1
 
-# Repository B: the package is installed but never imported
-SURFACED GHSA-2m8v-572m-ff2v npm systeminformation@5.3.0
-  usage: overlay GHSA-2m8v-572m-ff2v is unreviewed, so its drop is not honoured
-         (... none of the 3 files in the repository imports systeminformation, names it,
-          or references inetLatency, inetChecksite, services, processLoad ...)
+# Repository B: the package is installed but never imported (zdh explain on the dropped finding)
+GHSA-2m8v-572m-ff2v npm systeminformation@5.3.0 (package-lock.json): dropped
+  reason: dropped at usage: systeminformation is a direct dependency that no other installed package
+          requires, and none of the 3 files in the repository imports systeminformation, names it,
+          or references inetLatency, inetChecksite, services, processLoad, getDynamicData, getAllData ...
+  overlay review: reviewed by cloudbloqavi on 2026-12-17, drafted by llm
 ```
 
 For repository A it shows you the exact line that uses the vulnerable function. For repository B it worked
-out that the finding could be set aside. It still shows the finding, because the knowledge behind that
-decision has not yet been reviewed by a person. Once a maintainer reviews it, repository B's finding moves to
-the dropped log with that reason. **The tool would rather show you one alert too many than hide a real
-one.**
+out that nothing uses the package, so it set the finding aside: the scan counts it as dropped, and the
+saved result keeps the reason. A drop needs knowledge that a person has reviewed. A drop based on an
+unreviewed draft is turned into "don't know", and the finding stays surfaced. **The tool would rather show
+you one alert too many than hide a real one.**
 
-The extra knowledge ("the bug is in these four functions") comes from a small, signed file in the
+This drop is narrow today. It can happen only for an npm package that is a direct dependency nothing else
+needs, when the overlay names functions, classes or modules. In the current feed that is systeminformation
+and mongo-express. A Python package never drops at this step, because Python lockfiles do not say which
+dependencies are direct.
+
+The extra knowledge ("the bug is in these six functions") comes from a small, signed file in the
 [zero-day-hat-feed](https://github.com/exponen-agi/zero-day-hat-feed) repository.
 [How an overlay works](https://github.com/exponen-agi/zero-day-hat-feed#what-an-overlay-adds).
 Output above is trimmed from real runs.
@@ -195,13 +201,13 @@ planned for v0.3. For scheduled checks, there is an [agent skill](skills/zero-da
 | Read npm and Python lockfiles | **Works today** | `package-lock.json` v2/v3, `requirements*.txt` (exact pins), `poetry.lock`, `uv.lock`, `Pipfile.lock`. yarn and pnpm are reported as unsupported |
 | Match versions against OSV | **Works today** | npm semver and Python PEP 440 ranges, cached, offline mode |
 | Verify the signed feed | **Works today** | Sigstore signature checked offline against a pinned trust root, then every file hash. Rollback refused |
-| Usage check from overlays | **Partial** | Import and symbol-name check, no call graph. Can drop only a direct npm dependency. All 8 overlays in the feed are unreviewed drafts, so **no finding is dropped at this step yet** |
+| Usage check from overlays | **Partial** | Import and symbol-name check, no call graph. Can drop only a direct npm dependency that nothing imports, from a reviewed overlay that names functions, classes or modules. All 12 overlays in the feed are reviewed; 2 of them (systeminformation, mongo-express) can drop today. A PyPI package never drops at this step |
 | Exposure check | **Partial** | Reads `internet_facing` from a fingerprint passed over MCP. Never drops. The CLI has no input for it yet |
 | `explain` and `propose-fix` (dry run) | **Works today** | Diffs for direct npm dependencies pinned to a plain version. Otherwise a test plan and mitigations |
 | MCP server (`zdh-mcp`) | **Works today** | 4 tools over stdio. No offline option, and it cannot download a feed (use the CLI) |
 | LLM triage | **Partial** | A library with a test-only provider. Not called by the CLI or MCP server, so no LLM is used |
 | Replay benchmark | **Works today** | 26 past advisories, 52 cases: 22 of 22 vulnerable versions surfaced, 22 of 22 fixed versions dropped. This tests the match step only |
-| Noise reduction on real repositories | **Not measured yet** | The pilot on 5 to 10 real repositories is the test that decides whether the project continues |
+| Noise reduction on real repositories | **Not measured yet** | A usage drop works on the signed feed (see [See it work](#see-it-work)), but how much noise it removes on real repositories is unknown. The pilot on 5 to 10 real repositories is the test that decides whether the project continues |
 | Fix branch and PR after approval | Planned (v0.3) | |
 | Runtime collector (what is actually deployed) | Planned (v0.2) | |
 | Hosted (managed) edition | Planned (v0.4) | |

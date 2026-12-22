@@ -42,8 +42,6 @@ You need Node.js 22.22.2 or newer.
 git --version
 ```
 
-Both repositories are private for now. You need read access to them on GitHub.
-
 ## Step 2. Install
 
 ```bash
@@ -147,8 +145,9 @@ waits for an agent to talk to it on standard input. That silence is correct. Pre
 Without the feed, Zero-Day Hat only checks versions, like other scanners. The feed adds **overlays**: small
 signed notes, keyed by advisory ID, that name the affected functions. With it, the scan can tell you whether
 your code calls them, and point at the line. The steps are in
-[Add the signed feed](getting-started.md#6-add-the-signed-feed). While the feed repository is private, the
-download needs your GitHub login, so the normal `feed-update` command does not work yet.
+[Add the signed feed](getting-started.md#6-add-the-signed-feed). In short: every feed release so far is a
+pre-release, so name it with `node packages/cli/src/cli.ts feed-update --tag v0.0.1-rc3`. Plain `feed-update`
+finds no release yet.
 
 ## Common first-time problems
 
