@@ -43,6 +43,11 @@ Is the installed version affected? Advisories come from OSV, one query per packa
 | A version could not be ordered (npm semver, loose; PyPI PEP 440) | `unknown` |
 | Outside every range and not in the list | `drop`, naming the ranges |
 
+A listed affected version that is not a valid version in its ecosystem (OSV lists often mix in git tags,
+such as `v0.1.1d` in markdown-it-py's PYSEC records) does not make the result `unknown` by itself. It is
+ignored when every range could be compared and one of them puts the installed version outside it, and the
+drop reason names the ignored strings. Otherwise the result is `unknown` ([match.ts](../packages/engine/src/stages/match.ts#L73)).
+
 `GIT` ranges are ignored: commit hashes say nothing about a package version. Ecosystems other than npm and PyPI are not matched at all and appear in a warning.
 
 ## 3. Overlay join and the feed gate
@@ -111,7 +116,7 @@ Could an attacker reach it? In v0.1 this stage never drops ([exposure.ts](../pac
 
 An overlay counts as reviewed only when `provenance.reviewed_by` names someone and `provenance.reviewed_on` has a date ([disposition.ts:19](../packages/engine/src/disposition.ts#L19)). A `drop` from usage or exposure under an unreviewed overlay is recorded as `unknown`, and the original reason is kept in the text ([disposition.ts:27](../packages/engine/src/disposition.ts#L27)). An unreviewed overlay can still make a stage `pass`.
 
-All 8 overlays in the feed today are unreviewed LLM drafts, so no finding is dropped at stage 2 or 3 yet.
+All 12 overlays in the feed today are drafted by an LLM and reviewed by a maintainer, so their usage drops are honoured. Stage 3 never drops.
 
 ## 7. Disposition
 

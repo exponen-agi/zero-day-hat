@@ -28,11 +28,11 @@ the dev tools (TypeScript, the type generator). Nothing is published to npm; eve
 ## Commands
 
 Run from the repository root. Each command matches a script in [`package.json`](../package.json).
-The last column is what the command printed when these docs were refreshed on 2026-12-10.
+The last column is what the command printed when these docs were refreshed on 2026-12-22.
 
 | Command | What it does | Network | Last result |
 | :-- | :-- | :-- | :-- |
-| `npm test` | Unit, contract and integration tests of every package | None | 281 pass, 0 fail |
+| `npm test` | Unit, contract and integration tests of every package | None | 311 pass, 0 fail |
 | `npm run typecheck` | `tsc --noEmit` over the whole repo | None | Pass |
 | `npm run types:check` | Fails if `packages/engine/src/types/` is out of date with `schemas/` | None | `types:check ok (5 schemas)` |
 | `npm run types:generate` | Regenerates those types after you change a schema | None | Not run |

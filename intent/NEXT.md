@@ -1,7 +1,7 @@
 # Next steps
 
 > **Resume here.** This is the ordered list of what to do next, with the reasoning.
-> Last updated 2026-12-10. It owns "what is next". Milestones and exit criteria are in
+> Last updated 2026-12-22. It owns "what is next". Milestones and exit criteria are in
 > [`ROADMAP.md`](../ROADMAP.md), implementation tasks are in
 > [`specs/001-mvp-filter-engine/tasks.md`](../specs/001-mvp-filter-engine/tasks.md), and
 > product intent is in [`INTENT.md`](INTENT.md). Feed repo steps are in
@@ -58,7 +58,8 @@ outbound-traffic sentence, corrected to match principle II).
 - **F-03 is done (2026-12-10).** The feed repo's signed-release workflow ran on tag `v0.0.1-rc1`
   (run 48481417273) and published a signed pre-release of 8 unreviewed LLM-drafted overlays. The
   engine verifies it under its default identity (see [`plan.md`](../specs/001-mvp-filter-engine/plan.md)).
-  Feed side:
+  The same workflow has since published `v0.0.1-rc2` (2026-12-21, the 8 overlays reviewed) and
+  `v0.0.1-rc3` (2026-12-22, 12 reviewed overlays); the engine verifies `v0.0.1-rc3`. Feed side:
   [`zero-day-hat-feed/intent/NEXT.md`](https://github.com/exponen-agi/zero-day-hat-feed/blob/main/intent/NEXT.md).
 - **A stray tag `v0.0.1-rc1` was created in this repo by mistake on 2026-12-10, pointing at
   `487164a`.** When checked with `gh api repos/exponen-agi/zero-day-hat/git/matching-refs/tags` while
@@ -125,9 +126,9 @@ Tracked in the feed repo's `intent/NEXT.md`. The order across both repos:
 | :-- | :-- | :-- |
 | 1 | this repo | N-01 signing decision |
 | 2 | this repo | Rule schema (the feed has a draft rule format and no schema yet) |
-| 3 | feed repo | First release dry run, then verify the signature as documented |
+| 3 | feed repo | ~~First release dry run, then verify the signature as documented~~ Done 2026-12-10 (F-03) |
 | 4 | this repo | `pipeline/` that opens overlay PRs on the feed repo (the bundle builder already exists in the feed repo) |
-| 5 | feed repo | First 5 to 10 hand-checked overlays |
+| 5 | feed repo | ~~First 5 to 10 hand-checked overlays~~ Done: 12 overlays, drafted by an LLM and reviewed by a maintainer, in `v0.0.1-rc3` (2026-12-22) |
 
 ## Later
 
@@ -208,14 +209,14 @@ The learning loop is the last milestone, so none of this blocks v0.1.
   repository are unmeasured.
 - **OSV lookups and the constitution.** Constitution 1.1.0 (#12, merged 2026-12-07) amends
   principle II to allow them, and `intent/INTENT.md` now matches (#16, merged).
-- **Decision needed: the feed repo is private.** CI cannot check it out, so the feed contract
-  test (T027) skips there, and `zdh feed-update` cannot download a release for anyone not signed
-  in to GitHub. `zdh feed-update` downloading from the private repo is untested: the 2026-12-10 run
-  used `--from-dir` on files fetched with the GitHub API. The feed is meant to be published data: make the repo public, or give CI a read
-  token and accept that downloads need credentials.
+- ~~**Decision needed: the feed repo is private.**~~ Both repositories are public (checked
+  2026-12-22), and `zdh feed-update --tag v0.0.1-rc3` downloads and verifies the release. Still
+  open: CI does not check out the feed repo, so the feed contract test (T027) skips there, and
+  every feed release is a pre-release, so plain `zdh feed-update` (`latest`) gets HTTP 404.
 - The usage stage can drop only a direct npm dependency that no other installed package requires
-  and that no source file imports, from a reviewed overlay. No overlay is reviewed yet, and Python
-  dependencies never drop at usage. Exposure never drops.
+  and that no source file imports, from a reviewed overlay. All 12 overlays are reviewed; only
+  systeminformation and mongo-express name symbols that can drop. Python dependencies never drop at
+  usage. Exposure never drops.
 - Scanning a repository also scans its test fixtures, so fake package names reach OSV.
 - `npm audit` reports three linked Windows-only `cross-spawn` advisories: GHSA-ghv9-86vm-4v8m
   (critical), GHSA-m6qr-m48x-3xhh and GHSA-w3gc-668g-rf8f (high). They are reached only through the

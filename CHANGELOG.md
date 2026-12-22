@@ -70,6 +70,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- Docs now match the reviewed feed `v0.0.1-rc3`: all 12 overlays are reviewed, a usage drop is shown end to end (systeminformation in a repository that never imports it), the feed is downloaded with `feed-update --tag v0.0.1-rc3`, both repositories are public, and the match stage documents how it treats a listed version it cannot parse. The test count is 311.
 - Documentation rewritten for developers new to the project: a README that states the value, shows real output and lists exactly what works today; a new getting-started guide (demo scan, signed feed, MCP setup, CI, troubleshooting); a technical design document with what leaves your machine and what is written to disk; new diagrams. Statements that said the code did not exist yet, or that claimed features not yet built (LLM triage in the scan flow, fix PRs), are corrected.
 
 ### Fixed

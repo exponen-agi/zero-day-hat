@@ -13,7 +13,7 @@ In place today:
 - A feed is used only after its Sigstore signature and every file hash verify, against a pinned trust root and the feed repository's release workflow identity ([feed/load.ts](../packages/engine/src/feed/load.ts#L55), [feed/verify.ts](../packages/engine/src/feed/verify.ts#L194)). Details: [How the feed is trusted](architecture.md#how-the-feed-is-trusted).
 - An older release is refused, so a signed but outdated feed cannot be replayed ([feed/load.ts](../packages/engine/src/feed/load.ts#L116)).
 - An overlay without an evidence URL, or two overlays with one primary ID, are refused ([overlay.ts](../packages/engine/src/overlay.ts#L22)).
-- An overlay that no person has reviewed cannot drop a finding ([disposition.ts](../packages/engine/src/disposition.ts#L27)). All overlays today are unreviewed, so none can.
+- An overlay that no person has reviewed cannot drop a finding ([disposition.ts](../packages/engine/src/disposition.ts#L27)). All 12 overlays today are reviewed, so a wrong overlay that a reviewer missed can cause a false drop. The saved drop reason names the overlay.
 - Every drop is saved with its stage and reason, so a wrong drop can be found ([store.ts](../packages/engine/src/store.ts#L32)).
 
 Planned:

@@ -9,7 +9,7 @@ Why this project exists, how it compares with existing tools, and when you shoul
 - It is early: it runs from source, is not packaged, and has not yet been measured on real repositories.
 
 **Status.** The engine, CLI and MCP server run from a source checkout. Nothing is published to
-npm. The feed has one signed pre-release, `v0.0.1-rc1`. What works and what is planned is in
+npm. The feed has three signed pre-releases; the newest, `v0.0.1-rc3`, has 12 reviewed overlays. What works and what is planned is in
 [`ROADMAP.md`](../ROADMAP.md). Competitor facts below are from vendor and community pages as
 of 2026-11 and will age. Check the linked sources.
 

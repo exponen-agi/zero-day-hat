@@ -32,19 +32,22 @@ A business-level summary. The owner of the detail is [What works today](../READM
 | Verify the signed knowledge feed | Works today | A tampered or older feed is refused |
 | Explain a finding, propose a fix as a dry run | Works today | Diffs for direct npm dependencies, otherwise a test plan and mitigations |
 | Use from an AI agent over MCP | Works today | Four read-only tools for any MCP client |
-| Check whether your code uses the vulnerable part | Partial | Import and name search only, and no finding is dropped at this step yet (see below) |
+| Check whether your code uses the vulnerable part | Partial | Import and name search only. It can drop a finding only in narrow cases (see below) |
 | Check whether the system is exposed | Partial | Can confirm a finding, never drops one |
 | LLM triage | Partial | Library code only. No LLM is called |
 | Noise reduction on real repositories | Not measured yet | This is what a pilot would measure |
 | Fix pull request after approval, runtime inventory, hosted edition, learning loop | Planned | Milestones are in [ROADMAP.md](../ROADMAP.md) |
 
-**What this means for a pilot today.** All 8 overlays in the feed are unreviewed drafts, and only a
-reviewed overlay may drop a finding. So no finding is dropped at the usage step yet. The findings a pilot
-would see set aside today are mostly those dropped at version matching: the advisory exists for the package,
-but your installed version is outside the affected range. Other scanners do not report those either, so they
-are not a gain over your current tool. Whether to count them is an open question in
-[NEXT.md](../intent/NEXT.md) (N-07). A pilot now can still show the usage evidence ("imported in this file,
-called at this line") and what *would* be dropped once overlays are reviewed, but not yet a lower alert count.
+**What this means for a pilot today.** All 12 overlays in the feed are reviewed, and only a reviewed
+overlay may drop a finding. The usage step drops a finding only for a direct npm dependency that nothing
+else requires and nothing in your code imports, and only when the overlay names functions, classes or
+modules. In the current feed that is 2 overlays (systeminformation and mongo-express), and Python packages
+never drop at this step. So most findings a pilot would see set aside today are still those dropped at
+version matching: the advisory exists for the package, but your installed version is outside the affected
+range. Other scanners do not report those either, so they are not a gain over your current tool. Whether to
+count them is an open question in [NEXT.md](../intent/NEXT.md) (N-07). A pilot now can show the usage
+evidence ("imported in this file, called at this line") and the few usage drops, but not yet a measured
+lower alert count.
 
 ## How the two repositories fit
 
@@ -88,9 +91,8 @@ The reasoning, and a comparison with Dependabot, Snyk, Endor Labs and others, is
   licence for the feed's data is still an open decision (N-06 in [NEXT.md](../intent/NEXT.md)).
 - **Where it runs.** From a clone, on a developer machine or in CI. It needs Node.js 22.22.2 or newer and git.
   Nothing to buy or host. See [Before you start](getting-started.md#1-before-you-start).
-- **Access.** Both repositories are private for now. Each person needs read access, and an anonymous feed
-  download fails, so someone with access downloads the release files and you import them. See
-  [Add the signed feed](getting-started.md#6-add-the-signed-feed).
+- **Access.** Both repositories are public. Every feed release so far is a pre-release, so you name the
+  release when you download it. See [Add the signed feed](getting-started.md#6-add-the-signed-feed).
 - **People time is the main cost.** The getting-started guide takes about 15 minutes. A pilot adds the time
   to label findings, two people per finding. The CI example is a sketch that has not been run on GitHub
   Actions. See [Run it in CI](getting-started.md#8-run-it-in-ci).
